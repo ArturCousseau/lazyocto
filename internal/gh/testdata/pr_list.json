@@ -1,0 +1,70 @@
+[
+  {
+    "number": 12,
+    "title": "feat: add reminders",
+    "state": "OPEN",
+    "url": "https://github.com/acme/orchard/pull/12",
+    "author": {"id": "U_1", "is_bot": false, "login": "mira", "name": "Mira"},
+    "headRefName": "feat/reminders",
+    "baseRefName": "main",
+    "isDraft": false,
+    "reviewDecision": "REVIEW_REQUIRED",
+    "labels": [{"id": "L_1", "name": "enhancement", "description": "", "color": "a2eeef"}],
+    "additions": 120,
+    "deletions": 7,
+    "changedFiles": 4,
+    "updatedAt": "2026-12-01T10:00:00Z",
+    "body": "## Summary\r\n\r\n- [x] done\r\n- [ ] todo",
+    "statusCheckRollup": [
+      {"__typename": "CheckRun", "name": "build", "workflowName": "CI", "status": "COMPLETED", "conclusion": "SUCCESS",
+       "detailsUrl": "https://github.com/acme/orchard/actions/runs/1/job/1",
+       "startedAt": "2026-12-01T10:00:00Z", "completedAt": "2026-12-01T10:01:30Z"},
+      {"__typename": "CheckRun", "name": "test", "workflowName": "CI", "status": "IN_PROGRESS", "conclusion": "",
+       "detailsUrl": "https://github.com/acme/orchard/actions/runs/1/job/2",
+       "startedAt": "2026-12-01T10:00:00Z", "completedAt": "0001-01-01T00:00:00Z"},
+      {"__typename": "StatusContext", "context": "ci/legacy", "state": "PENDING",
+       "targetUrl": "https://ci.example.com/42", "startedAt": "2026-12-01T10:00:00Z"}
+    ]
+  },
+  {
+    "number": 11,
+    "title": "fix: crash",
+    "state": "MERGED",
+    "url": "https://github.com/acme/orchard/pull/11",
+    "author": {"login": "tomasz"},
+    "headRefName": "fix/crash",
+    "baseRefName": "main",
+    "isDraft": false,
+    "reviewDecision": "APPROVED",
+    "labels": [],
+    "additions": 3,
+    "deletions": 1,
+    "changedFiles": 1,
+    "updatedAt": "2026-11-30T09:00:00Z",
+    "body": "",
+    "statusCheckRollup": [
+      {"__typename": "CheckRun", "name": "lint", "workflowName": "CI", "status": "COMPLETED", "conclusion": "FAILURE",
+       "startedAt": "2026-11-30T09:00:00Z", "completedAt": "2026-11-30T09:00:20Z"},
+      {"__typename": "CheckRun", "name": "docs", "workflowName": "Docs", "status": "COMPLETED", "conclusion": "SKIPPED"},
+      {"__typename": "StatusContext", "context": "ci/legacy", "state": "ERROR"}
+    ]
+  },
+  {
+    "number": 10,
+    "title": "wip: storage",
+    "state": "CLOSED",
+    "url": "https://github.com/acme/orchard/pull/10",
+    "author": {"login": "ghost"},
+    "headRefName": "wip/storage",
+    "baseRefName": "main",
+    "isDraft": true,
+    "reviewDecision": "",
+    "labels": null,
+    "additions": 0,
+    "deletions": 0,
+    "changedFiles": 0,
+    "updatedAt": "2026-11-01T00:00:00Z",
+    "body": "",
+    "statusCheckRollup": []
+  }
+]

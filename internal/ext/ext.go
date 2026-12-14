@@ -39,7 +39,7 @@ func pagerCmd(p config.Pager, diff string) (cmd *exec.Cmd, cleanup func(), err e
 		if err != nil {
 			return nil, cleanup, err
 		}
-		cleanup = func() { os.Remove(f.Name()) }
+		cleanup = func() { _ = os.Remove(f.Name()) }
 		_, werr := f.WriteString(diff)
 		if cerr := f.Close(); werr == nil {
 			werr = cerr

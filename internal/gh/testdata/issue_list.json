@@ -1,0 +1,9 @@
+[
+  {"number": 8, "title": "Dark mode", "state": "OPEN", "url": "https://github.com/acme/orchard/issues/8",
+   "author": {"login": "kai"}, "labels": [{"name": "enhancement"}, {"name": "ui"}],
+   "comments": [{"id": "C_1", "body": "+1"}, {"id": "C_2", "body": "+1"}],
+   "updatedAt": "2026-12-02T08:00:00Z", "body": "Please."},
+  {"number": 7, "title": "Typo", "state": "CLOSED", "url": "https://github.com/acme/orchard/issues/7",
+   "author": {"login": "lena"}, "labels": [], "comments": [],
+   "updatedAt": "2026-11-02T08:00:00Z", "body": ""}
+]
