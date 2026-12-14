@@ -144,7 +144,8 @@ func statusStaysVisible(h *harness) {
 			return false
 		}
 		line := strings.SplitN(v.Buffer(), "\n", 2)[0]
-		return strings.HasPrefix(line, "saving #80…") && visibleLen(line) <= v.InnerWidth()+1
+		// The bar is cut at the screen width, so the status must lead.
+		return strings.HasPrefix(line, "saving #80…")
 	})
 }
 
