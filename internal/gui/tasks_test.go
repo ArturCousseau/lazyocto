@@ -127,6 +127,10 @@ func TestCheckboxes(t *testing.T) {
 		"cancel":                        toggleCancel,
 		"refuses when edited elsewhere": toggleRefusesWhenEditedElsewhere,
 		"status stays visible":          statusStaysVisible,
+		"edit saves":                    editSaves,
+		"edit unchanged":                editUnchanged,
+		"edit cancel":                   editCancel,
+		"edit conflict keeps text":      editConflictKeepsText,
 	})
 }
 
