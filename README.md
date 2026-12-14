@@ -9,7 +9,7 @@ left, a detail pane on the right, keyboard and mouse.
 ## Goals
 
 - Browse pull requests, issues and checks of the current repository.
-- Open diffs in [Hunk](https://www.hunk.dev/).
+- Open diffs in any pager: [Hunk](https://www.hunk.dev/), delta, less…
 - Reuse the authentication of the [GitHub CLI](https://cli.github.com) (`gh`).
 - Work the same on macOS and Linux.
 
