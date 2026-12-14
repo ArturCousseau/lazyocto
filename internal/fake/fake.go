@@ -1,0 +1,164 @@
+// Package fake provides a made-up data set so the layout can be reviewed
+// without calling `gh`.
+package fake
+
+import (
+	"time"
+
+	"github.com/ArturCousseau/lazyocto/internal/model"
+)
+
+// Data is the whole fake data set.
+type Data struct {
+	Repo   model.Repo
+	PRs    []model.PullRequest
+	Issues []model.Issue
+}
+
+func ago(d time.Duration) time.Time { return time.Now().Add(-d) }
+
+const (
+	hour = time.Hour
+	day  = 24 * time.Hour
+)
+
+func checks(states ...model.CheckState) []model.Check {
+	names := []struct{ workflow, name string }{
+		{"CI", "build"},
+		{"CI", "test (ubuntu-latest)"},
+		{"CI", "test (macos-latest)"},
+		{"CI", "lint"},
+		{"Release", "goreleaser check"},
+	}
+	out := make([]model.Check, len(states))
+	for i, s := range states {
+		n := names[i%len(names)]
+		out[i] = model.Check{
+			Name:     n.name,
+			Workflow: n.workflow,
+			State:    s,
+			Duration: time.Duration(40+i*23) * time.Second,
+		}
+	}
+	return out
+}
+
+// Load returns the fake data set.
+func Load() Data {
+	const (
+		ok   = model.CheckPassed
+		fail = model.CheckFailed
+		wait = model.CheckPending
+		skip = model.CheckSkipped
+	)
+	return Data{
+		Repo: model.Repo{
+			Owner:         "acme",
+			Name:          "orchard",
+			Description:   "A small task tracker for gardeners. Fake repository used for demos.",
+			DefaultBranch: "main",
+			Private:       false,
+			Stars:         128,
+			OpenPRs:       9,
+			OpenIssues:    12,
+		},
+		PRs: []model.PullRequest{
+			{
+				Number: 87, Title: "feat: add watering schedule reminders", Author: "mira",
+				HeadRef: "feat/watering-reminders", BaseRef: "main",
+				ReviewDecision: "REVIEW_REQUIRED", Labels: []string{"enhancement"},
+				Additions: 412, Deletions: 37, ChangedFiles: 14, UpdatedAt: ago(2 * hour),
+				Body:   "## Summary\n\nAdds a reminder job that sends a notification when a bed has not been watered for the configured interval.\n\n## Changes\n\n- New `scheduler` package with a cron-like ticker\n- `beds.last_watered_at` column and migration\n- Settings page toggle\n\n## Testing\n\n```\ngo test ./scheduler/...\n```\n\nCloses #80.",
+				Checks: checks(ok, ok, wait, ok),
+			},
+			{
+				Number: 86, Title: "fix: crash when a plot has no beds", Author: "tomasz",
+				HeadRef: "fix/empty-plot", BaseRef: "main",
+				ReviewDecision: "APPROVED", Labels: []string{"bug"},
+				Additions: 18, Deletions: 4, ChangedFiles: 2, UpdatedAt: ago(5 * hour),
+				Body:   "Guards the summary view against an empty slice.\n\nFixes #84.",
+				Checks: checks(ok, ok, ok, ok),
+			},
+			{
+				Number: 85, Title: "chore(deps): bump golang.org/x/text to 0.32.0", Author: "dependabot",
+				HeadRef: "dependabot/go_modules/golang.org/x/text-0.32.0", BaseRef: "main",
+				Labels:    []string{"dependencies"},
+				Additions: 3, Deletions: 3, ChangedFiles: 2, UpdatedAt: ago(1 * day),
+				Body:   "Bumps golang.org/x/text from 0.31.0 to 0.32.0.",
+				Checks: checks(ok, fail, ok, ok),
+			},
+			{
+				Number: 83, Title: "refactor: split storage layer into interfaces", Author: "mira",
+				HeadRef: "refactor/storage", BaseRef: "main", Draft: true,
+				Additions: 960, Deletions: 702, ChangedFiles: 31, UpdatedAt: ago(2 * day),
+				Body:   "Draft. Moves SQL access behind `Store` so tests can use an in-memory fake.\n\n- [x] beds\n- [x] plots\n- [ ] harvests\n- [ ] users",
+				Checks: checks(wait, wait, wait, skip),
+			},
+			{
+				Number: 81, Title: "docs: explain self-hosting with Docker", Author: "ana-p",
+				HeadRef: "docs/docker", BaseRef: "main",
+				ReviewDecision: "CHANGES_REQUESTED", Labels: []string{"documentation"},
+				Additions: 120, Deletions: 8, ChangedFiles: 3, UpdatedAt: ago(3 * day),
+				Body:   "Adds a `docs/self-hosting.md` page and a sample `compose.yaml`.",
+				Checks: checks(ok, ok),
+			},
+			{
+				Number: 79, Title: "feat: export harvest log as CSV", Author: "jules",
+				HeadRef: "feat/csv-export", BaseRef: "main",
+				ReviewDecision: "REVIEW_REQUIRED", Labels: []string{"enhancement", "good first issue"},
+				Additions: 156, Deletions: 12, ChangedFiles: 5, UpdatedAt: ago(4 * day),
+				Body:   "Adds an **Export** button to the harvest page.",
+				Checks: checks(ok, ok, ok, fail, ok),
+			},
+			{
+				Number: 76, Title: "ci: cache Go modules between jobs", Author: "tomasz",
+				HeadRef: "ci/cache", BaseRef: "main",
+				ReviewDecision: "APPROVED", Labels: []string{"ci"},
+				Additions: 14, Deletions: 2, ChangedFiles: 1, UpdatedAt: ago(6 * day),
+				Body:   "Cuts CI time from ~4m to ~1m30s.",
+				Checks: checks(ok, ok, ok),
+			},
+			{
+				Number: 72, Title: "feat: frost warnings from weather API", Author: "ana-p",
+				HeadRef: "feat/frost", BaseRef: "main", Draft: true,
+				Labels:    []string{"enhancement", "needs design"},
+				Additions: 288, Deletions: 19, ChangedFiles: 9, UpdatedAt: ago(11 * day),
+				Body: "Early draft, API choice still open.",
+			},
+			{
+				Number: 70, Title: "fix: timezone of planting dates", Author: "jules",
+				HeadRef: "fix/tz", BaseRef: "main",
+				ReviewDecision: "REVIEW_REQUIRED", Labels: []string{"bug"},
+				Additions: 42, Deletions: 30, ChangedFiles: 4, UpdatedAt: ago(15 * day),
+				Body:   "Dates were stored in local time and read back as UTC.",
+				Checks: checks(fail, fail, ok, ok),
+			},
+		},
+		Issues: []model.Issue{
+			{Number: 88, Title: "Dark mode for the calendar view", Author: "kai", Labels: []string{"enhancement"}, Comments: 2, UpdatedAt: ago(1 * hour),
+				Body: "The calendar is very bright at night. A dark theme that follows the OS setting would be great."},
+			{Number: 84, Title: "Crash when opening a plot with no beds", Author: "lena", Labels: []string{"bug"}, Comments: 5, UpdatedAt: ago(6 * hour),
+				Body: "## Steps\n\n1. Create a plot\n2. Open it before adding beds\n\n## Result\n\n```\npanic: runtime error: index out of range [0] with length 0\n```"},
+			{Number: 82, Title: "Support metric and imperial units", Author: "kai", Labels: []string{"enhancement", "i18n"}, Comments: 7, UpdatedAt: ago(1 * day),
+				Body: "Spacing is shown in cm only."},
+			{Number: 80, Title: "Reminders when a bed needs watering", Author: "mira", Labels: []string{"enhancement"}, Comments: 3, UpdatedAt: ago(2 * day),
+				Body: "Being worked on in #87."},
+			{Number: 78, Title: "Docs: how to back up the database", Author: "ana-p", Labels: []string{"documentation"}, Comments: 0, UpdatedAt: ago(3 * day),
+				Body: "Self-hosters ask this a lot."},
+			{Number: 75, Title: "Seed catalog search is case sensitive", Author: "lena", Labels: []string{"bug", "good first issue"}, Comments: 1, UpdatedAt: ago(5 * day),
+				Body: "Searching `tomato` does not find `Tomato`."},
+			{Number: 74, Title: "Import plantings from a spreadsheet", Author: "jules", Labels: []string{"enhancement"}, Comments: 4, UpdatedAt: ago(8 * day),
+				Body: "CSV first, maybe XLSX later."},
+			{Number: 71, Title: "Slow startup with 10k harvest entries", Author: "tomasz", Labels: []string{"performance"}, Comments: 6, UpdatedAt: ago(9 * day),
+				Body: "Startup takes ~8s. Profiling points at the summary query."},
+			{Number: 68, Title: "Companion planting hints", Author: "kai", Labels: []string{"enhancement", "needs design"}, Comments: 9, UpdatedAt: ago(12 * day),
+				Body: "Show which plants grow well next to each other."},
+			{Number: 66, Title: "Typo on the settings page", Author: "lena", Labels: []string{"good first issue"}, Comments: 0, UpdatedAt: ago(14 * day),
+				Body: "\"Notifcations\" should be \"Notifications\"."},
+			{Number: 61, Title: "Mobile layout breaks under 360px", Author: "ana-p", Labels: []string{"bug", "ui"}, Comments: 2, UpdatedAt: ago(20 * day),
+				Body: "The sidebar overlaps the content."},
+			{Number: 57, Title: "Publish a container image", Author: "tomasz", Labels: []string{"ci"}, Comments: 3, UpdatedAt: ago(31 * day),
+				Body: "GHCR would be enough."},
+		},
+	}
+}

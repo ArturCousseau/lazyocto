@@ -1,0 +1,183 @@
+// Package gui draws the lazygit-style layout: stacked list panels on the
+// left, a detail pane on the right and a keybindings bar at the bottom.
+package gui
+
+import (
+	"errors"
+
+	"github.com/jesseduffield/gocui"
+
+	"github.com/ArturCousseau/lazyocto/internal/fake"
+)
+
+// View names.
+const (
+	repoView    = "repo"
+	prsView     = "prs"
+	issuesView  = "issues"
+	checksView  = "checks"
+	detailView  = "detail"
+	optionsView = "options"
+)
+
+// listPanel is one of the numbered panels on the left.
+type listPanel struct {
+	view     string
+	title    string
+	key      rune
+	selected int
+	rows     func() []string
+}
+
+// Gui holds the application state.
+type Gui struct {
+	g     *gocui.Gui
+	data  fake.Data
+	lists []*listPanel
+
+	// lastList is the list panel whose selection the detail pane shows. It
+	// stays put while the detail pane itself has focus.
+	lastList *listPanel
+	ready    bool
+}
+
+// Run starts the UI and blocks until the user quits.
+func Run() error {
+	g, err := gocui.NewGui(gocui.NewGuiOpts{OutputMode: gocui.OutputTrue})
+	if err != nil {
+		return err
+	}
+	defer g.Close()
+
+	gui := &Gui{g: g, data: fake.Load()}
+	gui.lists = []*listPanel{
+		{view: repoView, title: "Repo", key: '1', rows: gui.repoRows},
+		{view: prsView, title: "Pull Requests", key: '2', rows: gui.prRows},
+		{view: issuesView, title: "Issues", key: '3', rows: gui.issueRows},
+		{view: checksView, title: "Checks", key: '4', rows: gui.checkRows},
+	}
+	gui.lastList = gui.lists[1]
+
+	g.Mouse = true
+	g.Highlight = true
+	g.ShowListFooter = true
+	g.SelFrameColor = gocui.ColorGreen
+	g.SelFgColor = gocui.ColorGreen | gocui.AttrBold
+	g.SetManagerFunc(gui.layout)
+
+	if err := gui.bindKeys(); err != nil {
+		return err
+	}
+
+	err = g.MainLoop()
+	if isErr(err, gocui.ErrQuit) {
+		return nil
+	}
+	return err
+}
+
+// isErr reports whether err is target. gocui wraps its sentinel errors with
+// an old go-errors that has no Unwrap, so errors.Is cannot see through it.
+func isErr(err, target error) bool {
+	return err != nil && (errors.Is(err, target) || err.Error() == target.Error())
+}
+
+func (gui *Gui) list(view string) *listPanel {
+	for _, p := range gui.lists {
+		if p.view == view {
+			return p
+		}
+	}
+	return nil
+}
+
+var roundedFrame = []rune{'─', '│', '╭', '╮', '╰', '╯'}
+
+// setView creates or moves a view and applies the shared look on creation.
+func (gui *Gui) setView(name string, x0, y0, x1, y1 int) (*gocui.View, error) {
+	v, err := gui.g.SetView(name, x0, y0, x1, y1, 0)
+	if err != nil && !isErr(err, gocui.ErrUnknownView) {
+		return nil, err
+	}
+	if err != nil {
+		v.FrameRunes = roundedFrame
+	}
+	return v, nil
+}
+
+func (gui *Gui) layout(g *gocui.Gui) error {
+	maxX, maxY := g.Size()
+
+	leftW := min(max(maxX/3, 32), 72)
+	if leftW > maxX-20 {
+		leftW = maxX / 2
+	}
+	bottom := maxY - 2 // last row of the panels; maxY-1 is the options bar
+
+	// Repo gets a single row; the rest is shared by weight.
+	heights := []int{3}
+	rest := bottom + 1 - 3
+	weights := []int{4, 3, 2}
+	total := 9
+	used := 0
+	for i, w := range weights {
+		h := rest * w / total
+		if i == len(weights)-1 {
+			h = rest - used
+		}
+		heights = append(heights, max(h, 3))
+		used += h
+	}
+
+	y := 0
+	for i, p := range gui.lists {
+		v, err := gui.setView(p.view, 0, y, leftW-1, y+heights[i]-1)
+		if err != nil {
+			return err
+		}
+		v.Title = "[" + string(p.key) + "] " + p.title
+		v.Highlight = true
+		v.HighlightInactive = true
+		v.SelBgColor = gocui.ColorBlue
+		v.SelFgColor = gocui.ColorDefault | gocui.AttrBold
+		v.InactiveViewSelBgColor = gocui.Get256Color(238)
+		v.Footer = footer(p)
+		y += heights[i]
+	}
+
+	v, err := gui.setView(detailView, leftW, 0, maxX-1, bottom)
+	if err != nil {
+		return err
+	}
+	v.Title = "[0] " + gui.detailTitle()
+	v.Wrap = true
+
+	v, err = gui.setView(optionsView, -1, maxY-2, maxX, maxY)
+	if err != nil {
+		return err
+	}
+	v.Frame = false
+
+	if !gui.ready {
+		gui.ready = true
+		for _, p := range gui.lists {
+			gui.renderList(p)
+		}
+		gui.renderDetail()
+		if err := gui.focus(prsView); err != nil {
+			return err
+		}
+	}
+	// Every frame, so the right-aligned part follows resizes and focus.
+	gui.renderOptions()
+	return nil
+}
+
+// footer shows "n of m" like lazygit.
+func footer(p *listPanel) string {
+	n := len(p.rows())
+	if n == 0 {
+		return ""
+	}
+	return itoa(p.selected+1) + " of " + itoa(n)
+}
