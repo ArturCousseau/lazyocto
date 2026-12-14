@@ -20,6 +20,15 @@ const (
 	StateMerged State = "MERGED" // pull requests only
 )
 
+// Kind tells pull requests and issues apart where both are handled the
+// same way. The values are the gh subcommands.
+type Kind string
+
+const (
+	KindPR    Kind = "pr"
+	KindIssue Kind = "issue"
+)
+
 // Repo is the repository the UI is pointed at.
 type Repo struct {
 	Owner         string

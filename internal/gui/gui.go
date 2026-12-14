@@ -38,6 +38,10 @@ type Options struct {
 	Load func(context.Context) (model.Data, error)
 	// Diff returns the unified diff of a pull request.
 	Diff func(ctx context.Context, number int) (string, error)
+	// Body reads the current body of a pull request or issue and SetBody
+	// replaces it. Nil disables editing.
+	Body    func(ctx context.Context, kind model.Kind, number int) (string, error)
+	SetBody func(ctx context.Context, kind model.Kind, number int, body string) error
 	// Pagers show diffs; the built-in viewer comes after them.
 	Pagers []config.Pager
 	// Label is shown at the right of the bottom bar, e.g. "fake data".
@@ -70,6 +74,16 @@ type Gui struct {
 	diffWidth int
 	pager     int // index into opts.Pagers; len(opts.Pagers) is built-in
 
+	// task is the selected checkbox of the body in the detail pane, and
+	// bodyStart the buffer line where that body begins.
+	task      int
+	bodyStart int
+	// detailKey names what the detail pane shows, so scrolling and the
+	// task selection reset only when that changes.
+	detailKey string
+
+	confirm *confirmation
+
 	// maximized gives the whole screen to the detail pane, borders and
 	// bottom bar included, like lazygit's full screen mode.
 	maximized bool
@@ -92,6 +106,18 @@ func Run(opts Options) error {
 	}
 	defer g.Close()
 
+	if _, err := newGui(g, opts); err != nil {
+		return err
+	}
+	err = g.MainLoop()
+	if isErr(err, gocui.ErrQuit) {
+		return nil
+	}
+	return err
+}
+
+// newGui sets up the views and keys on g; the caller runs the main loop.
+func newGui(g *gocui.Gui, opts Options) (*Gui, error) {
 	gui := &Gui{g: g, opts: opts}
 	gui.lists = []*listPanel{
 		{view: repoView, title: "Repo", key: '1', rows: gui.repoRows},
@@ -107,16 +133,14 @@ func Run(opts Options) error {
 	g.SelFrameColor = gocui.ColorGreen
 	g.SelFgColor = gocui.ColorGreen | gocui.AttrBold
 	g.SetManagerFunc(gui.layout)
+	g.ShouldHandleMouseEvent = func(v *gocui.View, _ gocui.Key) bool {
+		return gui.confirm == nil || v.Name() == confirmView
+	}
 
 	if err := gui.bindKeys(); err != nil {
-		return err
+		return nil, err
 	}
-
-	err = g.MainLoop()
-	if isErr(err, gocui.ErrQuit) {
-		return nil
-	}
-	return err
+	return gui, nil
 }
 
 // isErr reports whether err is target. gocui wraps its sentinel errors with
@@ -217,6 +241,9 @@ func (gui *Gui) layout(g *gocui.Gui) error {
 			return err
 		}
 		gui.reload()
+	}
+	if err := gui.layoutConfirm(maxX, maxY); err != nil {
+		return err
 	}
 	// Every frame, so the right-aligned part follows resizes and focus.
 	gui.renderOptions()

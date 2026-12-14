@@ -161,3 +161,16 @@ func TestCheckRunState(t *testing.T) {
 		}
 	}
 }
+
+func TestParseBody(t *testing.T) {
+	got, err := ParseBody([]byte(`{"body":"- [ ] a\r\n- [x] b"}`))
+	if err != nil || got != "- [ ] a\r\n- [x] b" {
+		t.Errorf("got %q, %v", got, err)
+	}
+	if got, err := ParseBody([]byte(`{"body":""}`)); err != nil || got != "" {
+		t.Errorf("empty body: %q, %v", got, err)
+	}
+	if _, err := ParseBody([]byte(`{}`)); err == nil {
+		t.Error("missing body field: want error")
+	}
+}

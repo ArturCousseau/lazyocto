@@ -48,7 +48,7 @@ func TestAgo(t *testing.T) {
 func TestMarkdown(t *testing.T) {
 	in := "## Title\r\n- [x] done\r\n- [ ] todo\r\n- item\r\n```\r\ncode\r\n```\r\ntext"
 	want := "Title\n  ✓ done\n  ○ todo\n  • item\n```\n  code\n```\ntext\n"
-	if got := plain(markdown(in)); got != want {
+	if got := plain(markdown(in, -1)); got != want {
 		t.Errorf("markdown:\n got %q\nwant %q", got, want)
 	}
 }
