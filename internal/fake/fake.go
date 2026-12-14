@@ -3,6 +3,7 @@
 package fake
 
 import (
+	"context"
 	"strconv"
 	"time"
 
@@ -169,4 +170,27 @@ func Load() model.Data {
 	d.Issues[9].State = model.StateClosed  // #66
 	d.Issues[11].State = model.StateClosed // #57
 	return d
+}
+
+// Diff returns a small made-up diff for any pull request.
+func Diff(context.Context, int) (string, error) {
+	return `diff --git a/scheduler/reminder.go b/scheduler/reminder.go
+index 3b18e51..a9c2f04 100644
+--- a/scheduler/reminder.go
++++ b/scheduler/reminder.go
+@@ -12,9 +12,14 @@ type Reminder struct {
+ 	Bed      string
+-	Interval time.Duration
++	Interval time.Duration // how long a bed may go unwatered
++	Quiet    bool          // no notifications at night
+ }
+ 
+ func (r Reminder) Due(lastWatered time.Time) bool {
+-	return time.Since(lastWatered) > r.Interval
++	if r.Interval <= 0 {
++		return false
++	}
++	return time.Since(lastWatered) > r.Interval
+ }
+`, nil
 }

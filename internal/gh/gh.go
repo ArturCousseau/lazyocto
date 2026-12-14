@@ -106,3 +106,9 @@ func firstNonNil(errs []error) error {
 	}
 	return nil
 }
+
+// Diff returns the unified diff of a pull request.
+func (c Client) Diff(ctx context.Context, number int) (string, error) {
+	out, err := c.run(ctx, c.repoArgs("pr", "diff", strconv.Itoa(number), "--color", "never")...)
+	return string(out), err
+}

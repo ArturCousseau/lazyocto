@@ -254,6 +254,9 @@ func (gui *Gui) emptyText(p *listPanel) string {
 // Detail pane.
 
 func (gui *Gui) detailTitle() string {
+	if gui.diffFor != 0 {
+		return fmt.Sprintf("Diff #%d", gui.diffFor)
+	}
 	switch gui.lastList.view {
 	case prsView:
 		return "Pull Request"
@@ -282,6 +285,9 @@ func (gui *Gui) detailText() string {
 	}
 	if gui.data.Repo.Name == "" {
 		return dim("Loading from gh…")
+	}
+	if gui.diffFor != 0 {
+		return colorDiff(gui.diffText)
 	}
 
 	var b strings.Builder

@@ -35,6 +35,8 @@ type Options struct {
 	// Load fetches the data. It runs off the UI goroutine, at start and on
 	// every refresh.
 	Load func(context.Context) (model.Data, error)
+	// Diff returns the unified diff of a pull request.
+	Diff func(ctx context.Context, number int) (string, error)
 	// Label is shown at the right of the bottom bar, e.g. "fake data".
 	Label string
 }
@@ -48,6 +50,15 @@ type Gui struct {
 
 	loading bool
 	loadErr error
+
+	// status is a one-off message for the right of the bottom bar. It is
+	// cleared when the selection or focus changes.
+	status string
+
+	// diffFor is the pull request whose diff the detail pane shows instead
+	// of its description; 0 when none.
+	diffFor  int
+	diffText string
 
 	// Indexes into prFilters and issueFilters.
 	prFilter    int

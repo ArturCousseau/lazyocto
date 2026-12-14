@@ -19,10 +19,12 @@ func main() {
 	useFake := flag.Bool("fake", false, "show made-up data instead of calling gh")
 	flag.Parse()
 
-	opts := gui.Options{Load: gh.Client{Repo: *repo}.Load}
+	client := gh.Client{Repo: *repo}
+	opts := gui.Options{Load: client.Load, Diff: client.Diff}
 	if *useFake {
 		opts = gui.Options{
 			Load:  func(context.Context) (model.Data, error) { return fake.Load(), nil },
+			Diff:  fake.Diff,
 			Label: "fake data",
 		}
 	}

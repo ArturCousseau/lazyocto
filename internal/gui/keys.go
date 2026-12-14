@@ -11,8 +11,10 @@ func (gui *Gui) focus(view string) error {
 	if _, err := gui.g.SetCurrentView(view); err != nil {
 		return err
 	}
+	gui.status = ""
 	if p := gui.list(view); p != nil && p != gui.lastList {
 		gui.lastList = p
+		gui.diffFor = 0
 		gui.renderDetail()
 	}
 	return nil
@@ -25,6 +27,8 @@ func (gui *Gui) selectRow(p *listPanel, idx int) {
 		return
 	}
 	p.selected = min(max(idx, 0), n-1)
+	gui.status = ""
+	gui.diffFor = 0
 	gui.renderList(p)
 	if p.view == prsView {
 		checks := gui.list(checksView)
@@ -109,13 +113,21 @@ func (gui *Gui) bindKeys() error {
 		{"", []any{'q', gocui.KeyCtrlC}, quit},
 		{"", []any{'0'}, func() error { return gui.focus(detailView) }},
 		{"", []any{'r'}, func() error { gui.reload(); return nil }},
+		{"", []any{'o'}, gui.openInBrowser},
+		{prsView, []any{gocui.KeyEnter}, gui.showDiff},
 		{prsView, []any{'f'}, gui.cycleFilter},
 		{issuesView, []any{'f'}, gui.cycleFilter},
 		{"", []any{gocui.KeyPgdn}, scrollDetail(10)},
 		{"", []any{gocui.KeyPgup}, scrollDetail(-10)},
 		{detailView, []any{'j', gocui.KeyArrowDown}, scrollDetail(1)},
 		{detailView, []any{'k', gocui.KeyArrowUp}, scrollDetail(-1)},
-		{detailView, []any{gocui.KeyEsc, gocui.KeyTab}, func() error { return gui.focus(gui.lastList.view) }},
+		{detailView, []any{gocui.KeyEsc, gocui.KeyTab}, func() error {
+			if gui.diffFor != 0 {
+				gui.diffFor = 0
+				gui.renderDetail()
+			}
+			return gui.focus(gui.lastList.view)
+		}},
 	}
 	for _, p := range gui.lists {
 		bindings = append(bindings,
@@ -126,8 +138,10 @@ func (gui *Gui) bindKeys() error {
 			binding{p.view, []any{'G', gocui.KeyEnd}, moveBy(1 << 20)},
 			binding{p.view, []any{'l', gocui.KeyArrowRight, gocui.KeyTab}, func() error { return gui.cycle(1) }},
 			binding{p.view, []any{'h', gocui.KeyArrowLeft, gocui.KeyBacktab}, func() error { return gui.cycle(-1) }},
-			binding{p.view, []any{gocui.KeyEnter}, func() error { return gui.focus(detailView) }},
 		)
+		if p.view != prsView {
+			bindings = append(bindings, binding{p.view, []any{gocui.KeyEnter}, func() error { return gui.focus(detailView) }})
+		}
 	}
 	for _, b := range bindings {
 		for _, k := range b.keys {
@@ -203,11 +217,13 @@ func (gui *Gui) renderOptions() {
 	var opts []opt
 	switch gui.current() {
 	case detailView:
-		opts = []opt{{"j/k", "scroll"}, {"pgup/pgdn", "page"}, {"esc", "back"}, {"1-4", "panels"}, {"r", "refresh"}, {"q", "quit"}}
-	case prsView, issuesView:
-		opts = []opt{{"j/k", "select"}, {"f", "filter"}, {"enter", "detail"}, {"tab", "next panel"}, {"1-4", "panels"}, {"r", "refresh"}, {"q", "quit"}}
+		opts = []opt{{"j/k", "scroll"}, {"pgup/pgdn", "page"}, {"esc", "back"}, {"o", "open"}, {"1-4", "panels"}, {"r", "refresh"}, {"q", "quit"}}
+	case prsView:
+		opts = []opt{{"j/k", "select"}, {"enter", "diff"}, {"o", "open"}, {"f", "filter"}, {"tab", "next panel"}, {"1-4", "panels"}, {"r", "refresh"}, {"q", "quit"}}
+	case issuesView:
+		opts = []opt{{"j/k", "select"}, {"enter", "detail"}, {"o", "open"}, {"f", "filter"}, {"tab", "next panel"}, {"1-4", "panels"}, {"r", "refresh"}, {"q", "quit"}}
 	default:
-		opts = []opt{{"j/k", "select"}, {"tab", "next panel"}, {"1-4", "panels"}, {"0", "detail"}, {"r", "refresh"}, {"q", "quit"}}
+		opts = []opt{{"j/k", "select"}, {"enter", "detail"}, {"o", "open"}, {"tab", "next panel"}, {"1-4", "panels"}, {"r", "refresh"}, {"q", "quit"}}
 	}
 	parts := make([]string, len(opts))
 	for i, o := range opts {
@@ -216,6 +232,8 @@ func (gui *Gui) renderOptions() {
 	left := strings.Join(parts, " | ")
 	right := magenta(gui.opts.Label)
 	switch {
+	case gui.status != "":
+		right = gui.status
 	case gui.loading:
 		right = yellow("loading…")
 	case gui.loadErr != nil:
