@@ -3,11 +3,12 @@
 package gui
 
 import (
+	"context"
 	"errors"
 
 	"github.com/jesseduffield/gocui"
 
-	"github.com/ArturCousseau/lazyocto/internal/fake"
+	"github.com/ArturCousseau/lazyocto/internal/model"
 )
 
 // View names.
@@ -29,11 +30,28 @@ type listPanel struct {
 	rows     func() []string
 }
 
+// Options configure Run.
+type Options struct {
+	// Load fetches the data. It runs off the UI goroutine, at start and on
+	// every refresh.
+	Load func(context.Context) (model.Data, error)
+	// Label is shown at the right of the bottom bar, e.g. "fake data".
+	Label string
+}
+
 // Gui holds the application state.
 type Gui struct {
 	g     *gocui.Gui
-	data  fake.Data
+	opts  Options
+	data  model.Data
 	lists []*listPanel
+
+	loading bool
+	loadErr error
+
+	// Indexes into prFilters and issueFilters.
+	prFilter    int
+	issueFilter int
 
 	// lastList is the list panel whose selection the detail pane shows. It
 	// stays put while the detail pane itself has focus.
@@ -42,14 +60,14 @@ type Gui struct {
 }
 
 // Run starts the UI and blocks until the user quits.
-func Run() error {
+func Run(opts Options) error {
 	g, err := gocui.NewGui(gocui.NewGuiOpts{OutputMode: gocui.OutputTrue})
 	if err != nil {
 		return err
 	}
 	defer g.Close()
 
-	gui := &Gui{g: g, data: fake.Load()}
+	gui := &Gui{g: g, opts: opts}
 	gui.lists = []*listPanel{
 		{view: repoView, title: "Repo", key: '1', rows: gui.repoRows},
 		{view: prsView, title: "Pull Requests", key: '2', rows: gui.prRows},
@@ -135,7 +153,7 @@ func (gui *Gui) layout(g *gocui.Gui) error {
 		if err != nil {
 			return err
 		}
-		v.Title = "[" + string(p.key) + "] " + p.title
+		v.Title = "[" + string(p.key) + "] " + p.title + gui.filterSuffix(p)
 		v.Highlight = true
 		v.HighlightInactive = true
 		v.SelBgColor = gocui.ColorBlue
@@ -167,6 +185,7 @@ func (gui *Gui) layout(g *gocui.Gui) error {
 		if err := gui.focus(prsView); err != nil {
 			return err
 		}
+		gui.reload()
 	}
 	// Every frame, so the right-aligned part follows resizes and focus.
 	gui.renderOptions()
@@ -180,4 +199,32 @@ func footer(p *listPanel) string {
 		return ""
 	}
 	return itoa(p.selected+1) + " of " + itoa(n)
+}
+
+// reload fetches the data in the background and redraws when it arrives.
+func (gui *Gui) reload() {
+	if gui.loading {
+		return
+	}
+	gui.loading = true
+	gui.renderAll()
+	go func() {
+		data, err := gui.opts.Load(context.Background())
+		gui.g.Update(func(*gocui.Gui) error {
+			gui.loading = false
+			gui.loadErr = err
+			if err == nil {
+				gui.data = data
+			}
+			gui.renderAll()
+			return nil
+		})
+	}()
+}
+
+func (gui *Gui) renderAll() {
+	for _, p := range gui.lists {
+		gui.renderList(p)
+	}
+	gui.renderDetail()
 }

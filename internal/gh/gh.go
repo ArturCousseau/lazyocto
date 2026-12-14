@@ -1,0 +1,108 @@
+// Package gh reads repository data through the GitHub CLI. It never sees a
+// token: authentication is whatever `gh auth login` set up.
+package gh
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"os/exec"
+	"strconv"
+	"strings"
+	"sync"
+
+	"github.com/ArturCousseau/lazyocto/internal/model"
+)
+
+// Limit is how many pull requests and issues are fetched per list.
+const Limit = 100
+
+const prFields = "number,title,state,url,author,headRefName,baseRefName,isDraft,reviewDecision," +
+	"labels,additions,deletions,changedFiles,updatedAt,body,statusCheckRollup"
+
+const issueFields = "number,title,state,url,author,labels,comments,updatedAt,body"
+
+const repoFields = "owner,name,description,defaultBranchRef,isPrivate,stargazerCount,url"
+
+// Client runs `gh`. Repo is "owner/name"; empty means the repository of the
+// current directory, as gh itself decides.
+type Client struct {
+	Repo string
+}
+
+// repoArgs adds the repository selector to a pr or issue command.
+func (c Client) repoArgs(args ...string) []string {
+	if c.Repo != "" {
+		args = append(args, "--repo", c.Repo)
+	}
+	return args
+}
+
+func (c Client) run(ctx context.Context, args ...string) ([]byte, error) {
+	cmd := exec.CommandContext(ctx, "gh", args...)
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	if err := cmd.Run(); err != nil {
+		if errors.Is(err, exec.ErrNotFound) {
+			return nil, errors.New("gh not found in PATH; install it from https://cli.github.com")
+		}
+		msg := strings.TrimSpace(stderr.String())
+		if msg == "" {
+			msg = err.Error()
+		}
+		return nil, fmt.Errorf("gh %s: %s", args[0]+" "+args[1], msg)
+	}
+	return stdout.Bytes(), nil
+}
+
+// Load fetches the repository, its pull requests and its issues. The three
+// gh calls run in parallel.
+func (c Client) Load(ctx context.Context) (model.Data, error) {
+	var (
+		data model.Data
+		wg   sync.WaitGroup
+		errs [3]error
+	)
+	limit := strconv.Itoa(Limit)
+
+	repoArgs := []string{"repo", "view", "--json", repoFields}
+	if c.Repo != "" {
+		repoArgs = append(repoArgs, c.Repo) // repo view takes it as an argument, not --repo
+	}
+
+	wg.Go(func() {
+		out, err := c.run(ctx, repoArgs...)
+		if err == nil {
+			data.Repo, err = ParseRepo(out)
+		}
+		errs[0] = err
+	})
+	wg.Go(func() {
+		out, err := c.run(ctx, c.repoArgs("pr", "list", "--state", "all", "--limit", limit, "--json", prFields)...)
+		if err == nil {
+			data.PRs, err = ParsePRs(out)
+		}
+		errs[1] = err
+	})
+	wg.Go(func() {
+		out, err := c.run(ctx, c.repoArgs("issue", "list", "--state", "all", "--limit", limit, "--json", issueFields)...)
+		if err == nil {
+			data.Issues, err = ParseIssues(out)
+		}
+		errs[2] = err
+	})
+	wg.Wait()
+
+	// The repo error comes first: when it fails, the others fail the same way.
+	return data, firstNonNil(errs[:])
+}
+
+func firstNonNil(errs []error) error {
+	for _, err := range errs {
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}

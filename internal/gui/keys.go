@@ -41,6 +41,27 @@ func (gui *Gui) current() string {
 	return ""
 }
 
+// cycleFilter moves to the next state filter of the PR or issue panel.
+func (gui *Gui) cycleFilter() error {
+	p := gui.list(gui.current())
+	switch {
+	case p == nil:
+		return nil
+	case p.view == prsView:
+		gui.prFilter = (gui.prFilter + 1) % len(prFilters)
+	case p.view == issuesView:
+		gui.issueFilter = (gui.issueFilter + 1) % len(issueFilters)
+	default:
+		return nil
+	}
+	p.selected = 0
+	if p.view == prsView {
+		gui.list(checksView).selected = 0
+	}
+	gui.renderAll()
+	return nil
+}
+
 // cycle moves focus to the next (+1) or previous (-1) list panel.
 func (gui *Gui) cycle(step int) error {
 	i := 0
@@ -87,6 +108,9 @@ func (gui *Gui) bindKeys() error {
 	bindings := []binding{
 		{"", []any{'q', gocui.KeyCtrlC}, quit},
 		{"", []any{'0'}, func() error { return gui.focus(detailView) }},
+		{"", []any{'r'}, func() error { gui.reload(); return nil }},
+		{prsView, []any{'f'}, gui.cycleFilter},
+		{issuesView, []any{'f'}, gui.cycleFilter},
 		{"", []any{gocui.KeyPgdn}, scrollDetail(10)},
 		{"", []any{gocui.KeyPgup}, scrollDetail(-10)},
 		{detailView, []any{'j', gocui.KeyArrowDown}, scrollDetail(1)},
@@ -179,18 +203,26 @@ func (gui *Gui) renderOptions() {
 	var opts []opt
 	switch gui.current() {
 	case detailView:
-		opts = []opt{{"j/k", "scroll"}, {"pgup/pgdn", "page"}, {"esc", "back"}, {"1-4", "panels"}, {"q", "quit"}}
-	case prsView:
-		opts = []opt{{"j/k", "select"}, {"enter", "focus detail"}, {"tab", "next panel"}, {"1-4", "panels"}, {"0", "detail"}, {"pgup/pgdn", "scroll detail"}, {"q", "quit"}}
+		opts = []opt{{"j/k", "scroll"}, {"pgup/pgdn", "page"}, {"esc", "back"}, {"1-4", "panels"}, {"r", "refresh"}, {"q", "quit"}}
+	case prsView, issuesView:
+		opts = []opt{{"j/k", "select"}, {"f", "filter"}, {"enter", "detail"}, {"tab", "next panel"}, {"1-4", "panels"}, {"r", "refresh"}, {"q", "quit"}}
 	default:
-		opts = []opt{{"j/k", "select"}, {"tab", "next panel"}, {"1-4", "panels"}, {"0", "detail"}, {"pgup/pgdn", "scroll detail"}, {"q", "quit"}}
+		opts = []opt{{"j/k", "select"}, {"tab", "next panel"}, {"1-4", "panels"}, {"0", "detail"}, {"r", "refresh"}, {"q", "quit"}}
 	}
 	parts := make([]string, len(opts))
 	for i, o := range opts {
 		parts[i] = o.desc + ": " + blue(o.key)
 	}
 	left := strings.Join(parts, " | ")
-	right := magenta("fake data")
+	right := magenta(gui.opts.Label)
+	switch {
+	case gui.loading:
+		right = yellow("loading…")
+	case gui.loadErr != nil:
+		right = red("error")
+	case gui.opts.Label == "":
+		right = dim(gui.data.Repo.FullName())
+	}
 
 	w := v.InnerWidth()
 	pad := w - visibleLen(left) - visibleLen(right)

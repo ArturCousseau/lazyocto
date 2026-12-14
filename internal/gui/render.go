@@ -77,6 +77,26 @@ func review(decision string) string {
 	}
 }
 
+func prState(pr model.PullRequest) string {
+	switch {
+	case pr.State == model.StateMerged:
+		return magenta("merged")
+	case pr.State == model.StateClosed:
+		return red("closed")
+	case pr.Draft:
+		return dim("draft")
+	default:
+		return green("open")
+	}
+}
+
+func issueState(is model.Issue) string {
+	if is.State == model.StateClosed {
+		return magenta("closed")
+	}
+	return green("open")
+}
+
 func labels(ls []string) string {
 	out := make([]string, len(ls))
 	for i, l := range ls {
@@ -85,18 +105,73 @@ func labels(ls []string) string {
 	return strings.Join(out, ", ")
 }
 
+// State filters, cycled with f. The data always holds every state.
+
+var (
+	prFilters    = []model.State{model.StateOpen, model.StateMerged, model.StateClosed, ""}
+	issueFilters = []model.State{model.StateOpen, model.StateClosed, ""}
+)
+
+func filterName(s model.State) string {
+	if s == "" {
+		return "all"
+	}
+	return strings.ToLower(string(s))
+}
+
+func (gui *Gui) filterSuffix(p *listPanel) string {
+	switch p.view {
+	case prsView:
+		return " (" + filterName(prFilters[gui.prFilter]) + ")"
+	case issuesView:
+		return " (" + filterName(issueFilters[gui.issueFilter]) + ")"
+	}
+	return ""
+}
+
+func (gui *Gui) prs() []model.PullRequest {
+	want := prFilters[gui.prFilter]
+	var out []model.PullRequest
+	for _, pr := range gui.data.PRs {
+		if want == "" || pr.State == want {
+			out = append(out, pr)
+		}
+	}
+	return out
+}
+
+func (gui *Gui) issues() []model.Issue {
+	want := issueFilters[gui.issueFilter]
+	var out []model.Issue
+	for _, is := range gui.data.Issues {
+		if want == "" || is.State == want {
+			out = append(out, is)
+		}
+	}
+	return out
+}
+
 // Rows.
 
 func (gui *Gui) repoRows() []string {
+	if gui.data.Repo.Name == "" {
+		return nil
+	}
 	return []string{bold(gui.data.Repo.FullName()) + dim(" → "+gui.data.Repo.DefaultBranch)}
 }
 
 func (gui *Gui) prRows() []string {
-	rows := make([]string, len(gui.data.PRs))
-	for i, pr := range gui.data.PRs {
+	prs := gui.prs()
+	rows := make([]string, len(prs))
+	for i, pr := range prs {
 		num := cyan(fmt.Sprintf("#%-4d", pr.Number))
 		title := pr.Title
-		if pr.Draft {
+		switch {
+		case pr.State == model.StateMerged:
+			title = magenta(title)
+		case pr.State == model.StateClosed:
+			title = red(title)
+		case pr.Draft:
 			title = dim(title)
 		}
 		rows[i] = fmt.Sprintf("%s %s %s %s", checkIcon(pr.ChecksState()), num, dim(fmt.Sprintf("%3s", ago(pr.UpdatedAt))), title)
@@ -105,20 +180,35 @@ func (gui *Gui) prRows() []string {
 }
 
 func (gui *Gui) issueRows() []string {
-	rows := make([]string, len(gui.data.Issues))
-	for i, is := range gui.data.Issues {
+	issues := gui.issues()
+	rows := make([]string, len(issues))
+	for i, is := range issues {
+		icon := green("○")
+		if is.State == model.StateClosed {
+			icon = magenta("✓")
+		}
 		num := cyan(fmt.Sprintf("#%-4d", is.Number))
-		rows[i] = fmt.Sprintf("%s %s %s", num, dim(fmt.Sprintf("%3s", ago(is.UpdatedAt))), is.Title)
+		rows[i] = fmt.Sprintf("%s %s %s %s", icon, num, dim(fmt.Sprintf("%3s", ago(is.UpdatedAt))), is.Title)
 	}
 	return rows
 }
 
 func (gui *Gui) selectedPR() (model.PullRequest, bool) {
+	prs := gui.prs()
 	p := gui.list(prsView)
-	if p.selected < 0 || p.selected >= len(gui.data.PRs) {
+	if p.selected < 0 || p.selected >= len(prs) {
 		return model.PullRequest{}, false
 	}
-	return gui.data.PRs[p.selected], true
+	return prs[p.selected], true
+}
+
+func (gui *Gui) selectedIssue() (model.Issue, bool) {
+	issues := gui.issues()
+	p := gui.list(issuesView)
+	if p.selected < 0 || p.selected >= len(issues) {
+		return model.Issue{}, false
+	}
+	return issues[p.selected], true
 }
 
 func (gui *Gui) checkRows() []string {
@@ -143,9 +233,22 @@ func (gui *Gui) renderList(p *listPanel) {
 	p.selected = min(max(p.selected, 0), max(len(rows)-1, 0))
 	v.SetContent(strings.Join(rows, "\n"))
 	if len(rows) == 0 {
-		v.SetContent(dim("(none)"))
+		v.SetContent(dim(gui.emptyText(p)))
 	}
 	v.FocusPoint(0, p.selected, true)
+}
+
+func (gui *Gui) emptyText(p *listPanel) string {
+	switch {
+	case gui.loading:
+		return "loading…"
+	case gui.loadErr != nil:
+		return "error (see detail)"
+	case p.view == prsView || p.view == issuesView:
+		return "none" + gui.filterSuffix(p) + ", f: filter"
+	default:
+		return "none"
+	}
 }
 
 // Detail pane.
@@ -173,6 +276,14 @@ func (gui *Gui) renderDetail() {
 }
 
 func (gui *Gui) detailText() string {
+	if gui.loadErr != nil {
+		return red("Could not load data from gh:") + "\n\n" + gui.loadErr.Error() + "\n\n" +
+			dim("Check `gh auth status` and that this directory is a GitHub repository\n(or pass -R owner/name). Press r to retry.")
+	}
+	if gui.data.Repo.Name == "" {
+		return dim("Loading from gh…")
+	}
+
 	var b strings.Builder
 	line := func(format string, args ...any) { fmt.Fprintf(&b, format+"\n", args...) }
 
@@ -189,21 +300,18 @@ func (gui *Gui) detailText() string {
 		line("%s  %s", dim("visibility"), vis)
 		line("%s     %s", dim("default"), r.DefaultBranch)
 		line("%s       %d", dim("stars"), r.Stars)
-		line("%s   %d open", dim("pull reqs"), r.OpenPRs)
-		line("%s      %d open", dim("issues"), r.OpenIssues)
+		line("%s   %d open, %d loaded", dim("pull reqs"), countPRs(gui.data.PRs, model.StateOpen), len(gui.data.PRs))
+		line("%s      %d open, %d loaded", dim("issues"), countIssues(gui.data.Issues, model.StateOpen), len(gui.data.Issues))
+		line("%s         %s", dim("url"), blue(r.URL))
 
 	case prsView:
 		pr, ok := gui.selectedPR()
 		if !ok {
 			return dim("No pull request selected.")
 		}
-		state := green("open")
-		if pr.Draft {
-			state = dim("draft")
-		}
 		line("%s %s", cyan(fmt.Sprintf("#%d", pr.Number)), bold(pr.Title))
 		line("")
-		line("%s   %s by %s, updated %s ago", dim("state"), state, blue(pr.Author), ago(pr.UpdatedAt))
+		line("%s   %s by %s, updated %s ago", dim("state"), prState(pr), blue(pr.Author), ago(pr.UpdatedAt))
 		line("%s  %s ← %s", dim("branch"), pr.BaseRef, pr.HeadRef)
 		line("%s  %s", dim("review"), review(pr.ReviewDecision))
 		line("%s  %s", dim("checks"), checkWord(pr.ChecksState()))
@@ -211,22 +319,23 @@ func (gui *Gui) detailText() string {
 		if len(pr.Labels) > 0 {
 			line("%s  %s", dim("labels"), labels(pr.Labels))
 		}
+		line("%s     %s", dim("url"), blue(pr.URL))
 		line("")
 		b.WriteString(markdown(pr.Body))
 
 	case issuesView:
-		p := gui.list(issuesView)
-		if p.selected >= len(gui.data.Issues) {
+		is, ok := gui.selectedIssue()
+		if !ok {
 			return dim("No issue selected.")
 		}
-		is := gui.data.Issues[p.selected]
 		line("%s %s", cyan(fmt.Sprintf("#%d", is.Number)), bold(is.Title))
 		line("")
-		line("%s     %s by %s, updated %s ago", dim("state"), green("open"), blue(is.Author), ago(is.UpdatedAt))
+		line("%s     %s by %s, updated %s ago", dim("state"), issueState(is), blue(is.Author), ago(is.UpdatedAt))
 		line("%s  %d", dim("comments"), is.Comments)
 		if len(is.Labels) > 0 {
 			line("%s    %s", dim("labels"), labels(is.Labels))
 		}
+		line("%s       %s", dim("url"), blue(is.URL))
 		line("")
 		b.WriteString(markdown(is.Body))
 
@@ -241,12 +350,33 @@ func (gui *Gui) detailText() string {
 		line("")
 		line("%s  %s", dim("workflow"), c.Workflow)
 		line("%s     %s", dim("state"), checkWord(c.State))
-		line("%s  %s", dim("duration"), c.Duration)
+		line("%s  %s", dim("duration"), c.Duration.Round(time.Second))
 		line("%s        %s", dim("pr"), cyan(fmt.Sprintf("#%d", pr.Number)))
-		line("")
-		line("%s", dim("Logs will show here once real data is wired."))
+		if c.URL != "" {
+			line("%s       %s", dim("url"), blue(c.URL))
+		}
 	}
 	return b.String()
+}
+
+func countPRs(prs []model.PullRequest, s model.State) int {
+	n := 0
+	for _, pr := range prs {
+		if pr.State == s {
+			n++
+		}
+	}
+	return n
+}
+
+func countIssues(issues []model.Issue, s model.State) int {
+	n := 0
+	for _, is := range issues {
+		if is.State == s {
+			n++
+		}
+	}
+	return n
 }
 
 // markdown gives a light touch of color to Markdown text. A real renderer
@@ -254,6 +384,7 @@ func (gui *Gui) detailText() string {
 func markdown(s string) string {
 	var b strings.Builder
 	inCode := false
+	s = strings.ReplaceAll(s, "\r", "") // GitHub bodies often use CRLF
 	for _, l := range strings.Split(s, "\n") {
 		trimmed := strings.TrimSpace(l)
 		switch {

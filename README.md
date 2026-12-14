@@ -13,6 +13,19 @@ left, a detail pane on the right, keyboard and mouse.
 - Reuse the authentication of the [GitHub CLI](https://cli.github.com) (`gh`).
 - Work the same on macOS and Linux.
 
+## Usage
+
+```sh
+lazyocto                 # the repository of the current directory
+lazyocto -R owner/name   # any repository gh can read
+lazyocto -fake           # made-up data, no gh calls
+```
+
+Keys: `1`-`4` and `0` jump between panels, `tab`/`h`/`l` cycle them, `j`/`k`
+select, `f` filters pull requests and issues by state, `r` refreshes, `q`
+quits. Click focuses and selects; the wheel scrolls the panel under the
+pointer.
+
 ## Requirements
 
 - Go 1.27+ (to build)

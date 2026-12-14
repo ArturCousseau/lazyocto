@@ -3,17 +3,11 @@
 package fake
 
 import (
+	"strconv"
 	"time"
 
 	"github.com/ArturCousseau/lazyocto/internal/model"
 )
-
-// Data is the whole fake data set.
-type Data struct {
-	Repo   model.Repo
-	PRs    []model.PullRequest
-	Issues []model.Issue
-}
 
 func ago(d time.Duration) time.Time { return time.Now().Add(-d) }
 
@@ -44,14 +38,14 @@ func checks(states ...model.CheckState) []model.Check {
 }
 
 // Load returns the fake data set.
-func Load() Data {
+func Load() model.Data {
 	const (
 		ok   = model.CheckPassed
 		fail = model.CheckFailed
 		wait = model.CheckPending
 		skip = model.CheckSkipped
 	)
-	return Data{
+	d := model.Data{
 		Repo: model.Repo{
 			Owner:         "acme",
 			Name:          "orchard",
@@ -59,8 +53,6 @@ func Load() Data {
 			DefaultBranch: "main",
 			Private:       false,
 			Stars:         128,
-			OpenPRs:       9,
-			OpenIssues:    12,
 		},
 		PRs: []model.PullRequest{
 			{
@@ -161,4 +153,20 @@ func Load() Data {
 				Body: "GHCR would be enough."},
 		},
 	}
+
+	// Everything starts open; a few are merged or closed so the state
+	// filter has something to show.
+	for i := range d.PRs {
+		d.PRs[i].State = model.StateOpen
+		d.PRs[i].URL = "https://github.com/acme/orchard/pull/" + strconv.Itoa(d.PRs[i].Number)
+	}
+	for i := range d.Issues {
+		d.Issues[i].State = model.StateOpen
+		d.Issues[i].URL = "https://github.com/acme/orchard/issues/" + strconv.Itoa(d.Issues[i].Number)
+	}
+	d.PRs[6].State = model.StateMerged     // #76
+	d.PRs[7].State = model.StateClosed     // #72
+	d.Issues[9].State = model.StateClosed  // #66
+	d.Issues[11].State = model.StateClosed // #57
+	return d
 }

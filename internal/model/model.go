@@ -1,8 +1,24 @@
 // Package model holds the domain types shown by the UI. They are filled
-// either by the fake data set or, later, by parsing `gh` output.
+// either by the fake data set or by parsing `gh` output.
 package model
 
 import "time"
+
+// Data is everything the UI shows for one repository.
+type Data struct {
+	Repo   Repo
+	PRs    []PullRequest
+	Issues []Issue
+}
+
+// State is the state of a pull request or issue as gh reports it.
+type State string
+
+const (
+	StateOpen   State = "OPEN"
+	StateClosed State = "CLOSED"
+	StateMerged State = "MERGED" // pull requests only
+)
 
 // Repo is the repository the UI is pointed at.
 type Repo struct {
@@ -12,8 +28,7 @@ type Repo struct {
 	DefaultBranch string
 	Private       bool
 	Stars         int
-	OpenPRs       int
-	OpenIssues    int
+	URL           string
 }
 
 // FullName returns "owner/name".
@@ -35,12 +50,15 @@ type Check struct {
 	Workflow string
 	State    CheckState
 	Duration time.Duration
+	URL      string
 }
 
-// PullRequest is an open (or draft) pull request.
+// PullRequest is a pull request in any state.
 type PullRequest struct {
 	Number         int
 	Title          string
+	State          State
+	URL            string
 	Author         string
 	HeadRef        string
 	BaseRef        string
@@ -73,10 +91,12 @@ func (p PullRequest) ChecksState() CheckState {
 	return state
 }
 
-// Issue is an open issue.
+// Issue is an issue in any state.
 type Issue struct {
 	Number    int
 	Title     string
+	State     State
+	URL       string
 	Author    string
 	Labels    []string
 	Comments  int
