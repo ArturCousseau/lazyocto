@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jesseduffield/gocui"
 
@@ -126,7 +127,8 @@ func kindName(k model.Kind) string {
 func (gui *Gui) saveToggle(it item, t tasks.Task) error {
 	gui.status = yellow(fmt.Sprintf("saving #%d…", it.number))
 	go func() {
-		ctx := context.Background()
+		ctx, cancel := context.WithTimeout(context.Background(), writeTimeout)
+		defer cancel()
 		err := func() error {
 			fresh, err := gui.opts.Body(ctx, it.kind, it.number)
 			if err != nil {
@@ -164,6 +166,10 @@ func (gui *Gui) saveToggle(it item, t tasks.Task) error {
 }
 
 var errChanged = errors.New("body changed on GitHub")
+
+// writeTimeout bounds a save, so a stuck gh shows up as an error instead
+// of a status that never clears.
+const writeTimeout = time.Minute
 
 // setBody updates the local copy after a successful write.
 func (gui *Gui) setBody(it item) {

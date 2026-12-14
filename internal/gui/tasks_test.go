@@ -126,6 +126,25 @@ func TestCheckboxes(t *testing.T) {
 		"saves":                         toggleSaves,
 		"cancel":                        toggleCancel,
 		"refuses when edited elsewhere": toggleRefusesWhenEditedElsewhere,
+		"status stays visible":          statusStaysVisible,
+	})
+}
+
+// The key list of the detail pane is wider than the screen; the status
+// must not be pushed out of sight by it.
+func statusStaysVisible(h *harness) {
+	h.selectIssue(80)
+	h.do(func() error {
+		h.gui.status = "saving #80…"
+		return nil
+	})
+	h.waitFor("status in the bottom bar", func() bool {
+		v, err := h.gui.g.View(optionsView)
+		if err != nil {
+			return false
+		}
+		line := strings.SplitN(v.Buffer(), "\n", 2)[0]
+		return strings.HasPrefix(line, "saving #80…") && visibleLen(line) <= v.InnerWidth()+1
 	})
 }
 

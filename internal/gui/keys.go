@@ -273,10 +273,13 @@ func (gui *Gui) renderOptions() {
 		parts[i] = o.desc + ": " + blue(o.key)
 	}
 	left := strings.Join(parts, " | ")
+	// A status message goes first: the key list can be wider than the
+	// screen and would push it out of sight.
+	if gui.status != "" {
+		left = gui.status + "  " + left
+	}
 	right := magenta(gui.opts.Label)
 	switch {
-	case gui.status != "":
-		right = gui.status
 	case gui.loading:
 		right = yellow("loading…")
 	case gui.loadErr != nil:
@@ -288,7 +291,8 @@ func (gui *Gui) renderOptions() {
 	w := v.InnerWidth()
 	pad := w - visibleLen(left) - visibleLen(right)
 	if pad < 1 {
-		pad = 1
+		v.SetContent(left) // no room for the right side
+		return
 	}
 	v.SetContent(left + strings.Repeat(" ", pad) + right)
 }
