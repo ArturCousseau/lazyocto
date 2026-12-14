@@ -72,7 +72,11 @@ func (gui *Gui) runCheckout(pr model.PullRequest) error {
 				gui.local = &loc
 			}
 			gui.renderAll()
-			if err != nil {
+			switch {
+			case err != nil && strings.Contains(err.Error(), "couldn't find remote ref") && pr.State != model.StateOpen:
+				gui.status = red(fmt.Sprintf("checkout: the branch of #%d (%s) no longer exists on GitHub", pr.Number, pr.HeadRef))
+				return nil
+			case err != nil:
 				gui.status = red("checkout: " + err.Error())
 				return nil
 			}
