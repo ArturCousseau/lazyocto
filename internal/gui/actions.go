@@ -47,12 +47,36 @@ func (gui *Gui) openInBrowser() error {
 	return nil
 }
 
-func (gui *Gui) pagerName() string {
-	if gui.pager >= len(gui.opts.Pagers) {
+func (gui *Gui) pagerName() string { return gui.pagerNameAt(gui.pager) }
+
+func (gui *Gui) pagerNameAt(i int) string {
+	if i >= len(gui.opts.Pagers) {
 		return "built-in"
 	}
-	name, _, _ := strings.Cut(gui.opts.Pagers[gui.pager].Command, " ")
+	name, _, _ := strings.Cut(gui.opts.Pagers[i].Command, " ")
 	return name
+}
+
+// capture renders gui.diffRaw with a non-interactive pager (or the built-in
+// viewer) for a pane of the given width.
+func (gui *Gui) capture(i, width int) (string, error) {
+	if i >= len(gui.opts.Pagers) {
+		return colorDiff(gui.diffRaw), nil
+	}
+	return ext.RunCapture(gui.opts.Pagers[i], gui.diffRaw, width)
+}
+
+// refitDiff renders the diff again when the detail pane changed width, so
+// side-by-side output from tools like delta keeps fitting.
+func (gui *Gui) refitDiff(width int) {
+	if gui.diffFor == 0 || width == gui.diffWidth {
+		return
+	}
+	gui.diffWidth = width
+	if out, err := gui.capture(gui.diffPager, width); err == nil {
+		gui.diffShown = out
+		gui.renderDetail()
+	}
 }
 
 // showDiff fetches the diff of the selected pull request and shows it with
@@ -84,12 +108,8 @@ func (gui *Gui) showDiff() error {
 // presentDiff shows gui.diffRaw with the current pager. Interactive pagers
 // take over the terminal; the others fill the detail pane.
 func (gui *Gui) presentDiff(number int) error {
-	var shown string
-	if gui.pager >= len(gui.opts.Pagers) {
-		shown = colorDiff(gui.diffRaw)
-	} else {
-		p := gui.opts.Pagers[gui.pager]
-		if p.Interactive {
+	if gui.pager < len(gui.opts.Pagers) {
+		if p := gui.opts.Pagers[gui.pager]; p.Interactive {
 			gui.status = ""
 			if err := gui.g.Suspend(); err != nil {
 				return err
@@ -103,18 +123,18 @@ func (gui *Gui) presentDiff(number int) error {
 			}
 			return nil
 		}
-		width := 80
-		if v, err := gui.g.View(detailView); err == nil {
-			width = v.InnerWidth()
-		}
-		out, err := ext.RunCapture(p, gui.diffRaw, width)
-		if err != nil {
-			gui.status = red(err.Error())
-			return nil
-		}
-		shown = out
 	}
-	gui.diffFor, gui.diffShown, gui.diffBy = number, shown, gui.pagerName()
+	width := 80
+	if v, err := gui.g.View(detailView); err == nil {
+		width = v.InnerWidth()
+	}
+	shown, err := gui.capture(gui.pager, width)
+	if err != nil {
+		gui.status = red(err.Error())
+		return nil
+	}
+	gui.diffFor, gui.diffShown = number, shown
+	gui.diffPager, gui.diffWidth = gui.pager, width
 	gui.renderDetail()
 	return gui.focus(detailView)
 }

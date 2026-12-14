@@ -255,7 +255,7 @@ func (gui *Gui) emptyText(p *listPanel) string {
 
 func (gui *Gui) detailTitle() string {
 	if gui.diffFor != 0 {
-		return fmt.Sprintf("Diff #%d · %s", gui.diffFor, gui.diffBy)
+		return fmt.Sprintf("Diff #%d · %s", gui.diffFor, gui.pagerNameAt(gui.diffPager))
 	}
 	switch gui.lastList.view {
 	case prsView:

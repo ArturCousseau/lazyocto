@@ -61,13 +61,18 @@ type Gui struct {
 	// diffFor is the pull request whose diff the detail pane shows instead
 	// of its description; 0 when none. diffRaw is the last fetched diff,
 	// kept so | can show it with another pager; diffShown is the output of
-	// the pager named diffBy, which may differ from the current one after
-	// an interactive pager ran.
+	// pager diffPager at diffWidth columns. diffPager may differ from pager
+	// after an interactive pager ran.
 	diffFor   int
 	diffRaw   string
 	diffShown string
-	diffBy    string
+	diffPager int
+	diffWidth int
 	pager     int // index into opts.Pagers; len(opts.Pagers) is built-in
+
+	// maximized gives the whole screen to the detail pane, borders and
+	// bottom bar included, like lazygit's full screen mode.
+	maximized bool
 
 	// Indexes into prFilters and issueFilters.
 	prFilter    int
@@ -180,15 +185,21 @@ func (gui *Gui) layout(g *gocui.Gui) error {
 		v.SelFgColor = gocui.ColorDefault | gocui.AttrBold
 		v.InactiveViewSelBgColor = gocui.Get256Color(238)
 		v.Footer = footer(p)
+		v.Visible = !gui.maximized
 		y += heights[i]
 	}
 
-	v, err := gui.setView(detailView, leftW, 0, maxX-1, bottom)
+	detailX := leftW
+	if gui.maximized {
+		detailX = 0
+	}
+	v, err := gui.setView(detailView, detailX, 0, maxX-1, bottom)
 	if err != nil {
 		return err
 	}
 	v.Title = "[0] " + gui.detailTitle()
 	v.Wrap = true
+	gui.refitDiff(v.InnerWidth())
 
 	v, err = gui.setView(optionsView, -1, maxY-2, maxX, maxY)
 	if err != nil {

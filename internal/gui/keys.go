@@ -12,6 +12,9 @@ func (gui *Gui) focus(view string) error {
 		return err
 	}
 	gui.status = ""
+	if view != detailView {
+		gui.maximized = false
+	}
 	if p := gui.list(view); p != nil && p != gui.lastList {
 		gui.lastList = p
 		gui.diffFor = 0
@@ -43,6 +46,20 @@ func (gui *Gui) current() string {
 		return v.Name()
 	}
 	return ""
+}
+
+// toggleMaximized gives the whole screen to the detail pane, or gives the
+// list panels back. Focusing a list panel also gives them back.
+func (gui *Gui) toggleMaximized() error {
+	if gui.maximized {
+		gui.maximized = false
+		return nil
+	}
+	if err := gui.focus(detailView); err != nil {
+		return err
+	}
+	gui.maximized = true
+	return nil
 }
 
 // cycleFilter moves to the next state filter of the PR or issue panel.
@@ -115,6 +132,7 @@ func (gui *Gui) bindKeys() error {
 		{"", []any{'r'}, func() error { gui.reload(); return nil }},
 		{"", []any{'o'}, gui.openInBrowser},
 		{"", []any{'|'}, gui.cyclePager},
+		{"", []any{'+'}, gui.toggleMaximized},
 		{prsView, []any{gocui.KeyEnter}, gui.showDiff},
 		{prsView, []any{'f'}, gui.cycleFilter},
 		{issuesView, []any{'f'}, gui.cycleFilter},
@@ -218,9 +236,9 @@ func (gui *Gui) renderOptions() {
 	var opts []opt
 	switch gui.current() {
 	case detailView:
-		opts = []opt{{"j/k", "scroll"}, {"pgup/pgdn", "page"}, {"esc", "back"}, {"|", "pager"}, {"o", "open"}, {"1-4", "panels"}, {"r", "refresh"}, {"q", "quit"}}
+		opts = []opt{{"j/k", "scroll"}, {"pgup/pgdn", "page"}, {"esc", "back"}, {"+", "full screen"}, {"|", "pager"}, {"o", "open"}, {"1-4", "panels"}, {"r", "refresh"}, {"q", "quit"}}
 	case prsView:
-		opts = []opt{{"j/k", "select"}, {"enter", "diff"}, {"|", "pager"}, {"o", "open"}, {"f", "filter"}, {"tab", "next panel"}, {"1-4", "panels"}, {"r", "refresh"}, {"q", "quit"}}
+		opts = []opt{{"j/k", "select"}, {"enter", "diff"}, {"|", "pager"}, {"+", "full screen"}, {"o", "open"}, {"f", "filter"}, {"tab", "next panel"}, {"1-4", "panels"}, {"r", "refresh"}, {"q", "quit"}}
 	case issuesView:
 		opts = []opt{{"j/k", "select"}, {"enter", "detail"}, {"o", "open"}, {"f", "filter"}, {"tab", "next panel"}, {"1-4", "panels"}, {"r", "refresh"}, {"q", "quit"}}
 	default:

@@ -23,7 +23,7 @@ lazyocto -fake           # made-up data, no gh calls
 
 Keys: `1`-`4` and `0` jump between panels, `tab`/`h`/`l` cycle them, `j`/`k`
 select, `enter` on a pull request shows its diff, `|` switches the diff
-pager, `o` opens the selection in the browser, `f` filters pull requests
+pager, `+` toggles full screen for the detail pane, `o` opens the selection in the browser, `f` filters pull requests
 and issues by state, `r` refreshes, `q` quits. Click focuses and selects; the wheel scrolls the panel under the
 pointer.
 
