@@ -28,7 +28,9 @@ and issues by state, `r` refreshes, `q` quits.
 
 In the detail pane of a pull request or issue, `]`/`[` select a checkbox of
 its description and `space` toggles it; `e` opens the whole description in
-your editor. lazyocto asks before writing, and refuses (then reloads) if the
+your editor. `c` on a pull request checks it out in the local clone (with
+`gh pr checkout`), after a confirmation; it refuses when tracked files have
+uncommitted changes. lazyocto asks before writing, and refuses (then reloads) if the
 description was edited on GitHub in the meantime. A refused edit stays in
 its temporary file, whose path is shown. Click focuses and selects; the wheel scrolls the panel under the
 pointer.
