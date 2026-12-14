@@ -114,6 +114,7 @@ func (gui *Gui) bindKeys() error {
 		{"", []any{'0'}, func() error { return gui.focus(detailView) }},
 		{"", []any{'r'}, func() error { gui.reload(); return nil }},
 		{"", []any{'o'}, gui.openInBrowser},
+		{"", []any{'|'}, gui.cyclePager},
 		{prsView, []any{gocui.KeyEnter}, gui.showDiff},
 		{prsView, []any{'f'}, gui.cycleFilter},
 		{issuesView, []any{'f'}, gui.cycleFilter},
@@ -217,9 +218,9 @@ func (gui *Gui) renderOptions() {
 	var opts []opt
 	switch gui.current() {
 	case detailView:
-		opts = []opt{{"j/k", "scroll"}, {"pgup/pgdn", "page"}, {"esc", "back"}, {"o", "open"}, {"1-4", "panels"}, {"r", "refresh"}, {"q", "quit"}}
+		opts = []opt{{"j/k", "scroll"}, {"pgup/pgdn", "page"}, {"esc", "back"}, {"|", "pager"}, {"o", "open"}, {"1-4", "panels"}, {"r", "refresh"}, {"q", "quit"}}
 	case prsView:
-		opts = []opt{{"j/k", "select"}, {"enter", "diff"}, {"o", "open"}, {"f", "filter"}, {"tab", "next panel"}, {"1-4", "panels"}, {"r", "refresh"}, {"q", "quit"}}
+		opts = []opt{{"j/k", "select"}, {"enter", "diff"}, {"|", "pager"}, {"o", "open"}, {"f", "filter"}, {"tab", "next panel"}, {"1-4", "panels"}, {"r", "refresh"}, {"q", "quit"}}
 	case issuesView:
 		opts = []opt{{"j/k", "select"}, {"enter", "detail"}, {"o", "open"}, {"f", "filter"}, {"tab", "next panel"}, {"1-4", "panels"}, {"r", "refresh"}, {"q", "quit"}}
 	default:

@@ -47,8 +47,16 @@ func (gui *Gui) openInBrowser() error {
 	return nil
 }
 
-// showDiff fetches the diff of the selected pull request and opens it in
-// Hunk, or in the detail pane when Hunk is not installed.
+func (gui *Gui) pagerName() string {
+	if gui.pager >= len(gui.opts.Pagers) {
+		return "built-in"
+	}
+	name, _, _ := strings.Cut(gui.opts.Pagers[gui.pager].Command, " ")
+	return name
+}
+
+// showDiff fetches the diff of the selected pull request and shows it with
+// the current pager.
 func (gui *Gui) showDiff() error {
 	pr, ok := gui.selectedPR()
 	if !ok || gui.opts.Diff == nil {
@@ -57,35 +65,71 @@ func (gui *Gui) showDiff() error {
 	gui.status = yellow(fmt.Sprintf("loading diff #%d…", pr.Number))
 	go func() {
 		diff, err := gui.opts.Diff(context.Background(), pr.Number)
-		gui.g.Update(func(g *gocui.Gui) error {
+		gui.g.Update(func(*gocui.Gui) error {
 			switch {
 			case err != nil:
 				gui.status = red("diff: " + err.Error())
 			case strings.TrimSpace(diff) == "":
 				gui.status = yellow(fmt.Sprintf("#%d has an empty diff", pr.Number))
-			case ext.HasHunk():
-				gui.status = ""
-				if err := g.Suspend(); err != nil {
-					return err
-				}
-				hunkErr := ext.Hunk(diff)
-				if err := g.Resume(); err != nil {
-					return err
-				}
-				if hunkErr != nil {
-					gui.status = red("hunk: " + hunkErr.Error())
-				}
 			default:
-				gui.diffFor, gui.diffText = pr.Number, diff
-				gui.renderDetail()
-				if err := gui.focus(detailView); err != nil {
-					return err
-				}
-				gui.status = dim("hunk not found, showing the plain diff")
+				gui.diffRaw = diff
+				return gui.presentDiff(pr.Number)
 			}
 			return nil
 		})
 	}()
+	return nil
+}
+
+// presentDiff shows gui.diffRaw with the current pager. Interactive pagers
+// take over the terminal; the others fill the detail pane.
+func (gui *Gui) presentDiff(number int) error {
+	var shown string
+	if gui.pager >= len(gui.opts.Pagers) {
+		shown = colorDiff(gui.diffRaw)
+	} else {
+		p := gui.opts.Pagers[gui.pager]
+		if p.Interactive {
+			gui.status = ""
+			if err := gui.g.Suspend(); err != nil {
+				return err
+			}
+			runErr := ext.RunInteractive(p, gui.diffRaw)
+			if err := gui.g.Resume(); err != nil {
+				return err
+			}
+			if runErr != nil {
+				gui.status = red(gui.pagerName() + ": " + runErr.Error())
+			}
+			return nil
+		}
+		width := 80
+		if v, err := gui.g.View(detailView); err == nil {
+			width = v.InnerWidth()
+		}
+		out, err := ext.RunCapture(p, gui.diffRaw, width)
+		if err != nil {
+			gui.status = red(err.Error())
+			return nil
+		}
+		shown = out
+	}
+	gui.diffFor, gui.diffShown = number, shown
+	gui.renderDetail()
+	return gui.focus(detailView)
+}
+
+// cyclePager switches to the next pager. A diff showing in the detail pane
+// is shown again right away, unless the next pager is interactive.
+func (gui *Gui) cyclePager() error {
+	gui.pager = (gui.pager + 1) % (len(gui.opts.Pagers) + 1)
+	interactive := gui.pager < len(gui.opts.Pagers) && gui.opts.Pagers[gui.pager].Interactive
+	if gui.diffFor != 0 && !interactive {
+		if err := gui.presentDiff(gui.diffFor); err != nil {
+			return err
+		}
+	}
+	gui.status = dim("pager: " + gui.pagerName())
 	return nil
 }
 

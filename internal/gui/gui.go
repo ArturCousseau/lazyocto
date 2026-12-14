@@ -8,6 +8,7 @@ import (
 
 	"github.com/jesseduffield/gocui"
 
+	"github.com/ArturCousseau/lazyocto/internal/config"
 	"github.com/ArturCousseau/lazyocto/internal/model"
 )
 
@@ -37,6 +38,8 @@ type Options struct {
 	Load func(context.Context) (model.Data, error)
 	// Diff returns the unified diff of a pull request.
 	Diff func(ctx context.Context, number int) (string, error)
+	// Pagers show diffs; the built-in viewer comes after them.
+	Pagers []config.Pager
 	// Label is shown at the right of the bottom bar, e.g. "fake data".
 	Label string
 }
@@ -56,9 +59,13 @@ type Gui struct {
 	status string
 
 	// diffFor is the pull request whose diff the detail pane shows instead
-	// of its description; 0 when none.
-	diffFor  int
-	diffText string
+	// of its description; 0 when none. diffRaw is the last fetched diff,
+	// kept so | can show it with another pager; diffShown is the pager's
+	// output.
+	diffFor   int
+	diffRaw   string
+	diffShown string
+	pager     int // index into opts.Pagers; len(opts.Pagers) is built-in
 
 	// Indexes into prFilters and issueFilters.
 	prFilter    int

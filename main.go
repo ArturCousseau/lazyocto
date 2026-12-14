@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/ArturCousseau/lazyocto/internal/config"
 	"github.com/ArturCousseau/lazyocto/internal/fake"
 	"github.com/ArturCousseau/lazyocto/internal/gh"
 	"github.com/ArturCousseau/lazyocto/internal/gui"
@@ -19,14 +20,18 @@ func main() {
 	useFake := flag.Bool("fake", false, "show made-up data instead of calling gh")
 	flag.Parse()
 
+	cfg, err := config.Load()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "lazyocto: config:", err)
+		os.Exit(1)
+	}
+
 	client := gh.Client{Repo: *repo}
-	opts := gui.Options{Load: client.Load, Diff: client.Diff}
+	opts := gui.Options{Load: client.Load, Diff: client.Diff, Pagers: cfg.Diff.Pagers}
 	if *useFake {
-		opts = gui.Options{
-			Load:  func(context.Context) (model.Data, error) { return fake.Load(), nil },
-			Diff:  fake.Diff,
-			Label: "fake data",
-		}
+		opts.Load = func(context.Context) (model.Data, error) { return fake.Load(), nil }
+		opts.Diff = fake.Diff
+		opts.Label = "fake data"
 	}
 
 	if err := gui.Run(opts); err != nil {

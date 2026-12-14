@@ -22,16 +22,36 @@ lazyocto -fake           # made-up data, no gh calls
 ```
 
 Keys: `1`-`4` and `0` jump between panels, `tab`/`h`/`l` cycle them, `j`/`k`
-select, `enter` on a pull request opens its diff in Hunk (or in the detail
-pane when Hunk is missing), `o` opens the selection in the browser, `f`
-filters pull requests and issues by state, `r` refreshes, `q` quits. Click focuses and selects; the wheel scrolls the panel under the
+select, `enter` on a pull request shows its diff, `|` switches the diff
+pager, `o` opens the selection in the browser, `f` filters pull requests
+and issues by state, `r` refreshes, `q` quits. Click focuses and selects; the wheel scrolls the panel under the
 pointer.
+
+## Configuration
+
+`~/.config/lazyocto/config.yml` (or `$XDG_CONFIG_HOME/lazyocto/config.yml`):
+
+```yaml
+diff:
+  pagers:
+    - command: hunk patch {file}     # takes over the terminal
+      interactive: true
+    - command: delta --paging=never  # output shows in the detail pane
+    - command: less -R
+      interactive: true
+```
+
+The diff goes to the pager on stdin, or as a temporary file when the command
+contains `{file}`. Commands run through `sh`. Non-interactive pagers get
+`COLUMNS` set to the width of the detail pane. `|` cycles through the pagers
+and a built-in viewer. Without a config file lazyocto uses Hunk when it is
+installed and the built-in viewer otherwise.
 
 ## Requirements
 
 - Go 1.27+ (to build)
 - `gh`, logged in with `gh auth login`
-- `hunk` (optional, for diffs)
+- A diff pager such as `hunk` or `delta` (optional)
 
 ## License
 
