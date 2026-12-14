@@ -8,6 +8,7 @@ import (
 	"os"
 
 	"github.com/ArturCousseau/lazyocto/internal/config"
+	"github.com/ArturCousseau/lazyocto/internal/ext"
 	"github.com/ArturCousseau/lazyocto/internal/fake"
 	"github.com/ArturCousseau/lazyocto/internal/gh"
 	"github.com/ArturCousseau/lazyocto/internal/gui"
@@ -24,12 +25,24 @@ func main() {
 		os.Exit(1)
 	}
 
+	// No editor command configured: use gh's editor, keeping a configured
+	// suspend setting.
+	editor := cfg.Editor
+	if editor.Command == "" {
+		def := ext.DefaultEditor()
+		if editor.Suspend != nil {
+			def.Suspend = editor.Suspend
+		}
+		editor = def
+	}
+
 	client := gh.Client{Repo: *repo}
 	opts := gui.Options{
 		Load:    client.Load,
 		Diff:    client.Diff,
 		Body:    client.Body,
 		SetBody: client.SetBody,
+		Editor:  editor,
 		Pagers:  cfg.Diff.Pagers,
 	}
 	if *useFake {

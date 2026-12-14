@@ -42,6 +42,8 @@ type Options struct {
 	// replaces it. Nil disables editing.
 	Body    func(ctx context.Context, kind model.Kind, number int) (string, error)
 	SetBody func(ctx context.Context, kind model.Kind, number int, body string) error
+	// Editor edits descriptions; an empty Command disables editing.
+	Editor config.Editor
 	// Pagers show diffs; the built-in viewer comes after them.
 	Pagers []config.Pager
 	// Label is shown at the right of the bottom bar, e.g. "fake data".
@@ -83,6 +85,7 @@ type Gui struct {
 	detailKey string
 
 	confirm *confirmation
+	editing bool // a windowed editor is open
 
 	// maximized gives the whole screen to the detail pane, borders and
 	// bottom bar included, like lazygit's full screen mode.

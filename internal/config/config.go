@@ -23,11 +23,24 @@ type Pager struct {
 	Interactive bool `yaml:"interactive"`
 }
 
+// Editor edits pull request and issue descriptions.
+type Editor struct {
+	// Command runs through sh with {file} replaced by a temporary Markdown
+	// file; without {file} the path is appended. Empty means the editor gh
+	// uses (see ext.DefaultEditor).
+	Command string `yaml:"command"`
+	// Suspend hands the terminal to the editor (vim, micro, nano). Editors
+	// with their own window (zed --wait, code --wait) run with the UI
+	// still on screen. Defaults to true.
+	Suspend *bool `yaml:"suspend"`
+}
+
 // Config is the whole configuration file.
 type Config struct {
 	Diff struct {
 		Pagers []Pager `yaml:"pagers"`
 	} `yaml:"diff"`
+	Editor Editor `yaml:"editor"`
 }
 
 // Path returns where the configuration file lives.

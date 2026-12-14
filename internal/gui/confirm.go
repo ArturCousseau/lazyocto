@@ -13,13 +13,15 @@ const confirmView = "confirm"
 type confirmation struct {
 	text  string
 	yes   func() error
+	no    func() // may be nil
 	back  string // view to focus again when it closes
 	ready bool
 }
 
-// ask opens a yes/no popup; yes runs only after the user confirms.
-func (gui *Gui) ask(text string, yes func() error) error {
-	gui.confirm = &confirmation{text: text, yes: yes, back: gui.current()}
+// ask opens a yes/no popup; yes runs only after the user confirms, no
+// (when not nil) when they decline.
+func (gui *Gui) ask(text string, yes func() error, no func()) error {
+	gui.confirm = &confirmation{text: text, yes: yes, no: no, back: gui.current()}
 	return nil
 }
 
@@ -37,6 +39,9 @@ func (gui *Gui) closeConfirm(accepted bool) error {
 	}
 	if accepted {
 		return c.yes()
+	}
+	if c.no != nil {
+		c.no()
 	}
 	return nil
 }

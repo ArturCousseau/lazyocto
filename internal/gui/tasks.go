@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"time"
 
 	"github.com/jesseduffield/gocui"
@@ -111,8 +112,9 @@ func (gui *Gui) toggleTask() error {
 	if text == "" {
 		text = "(empty item)"
 	}
+	toggle := func(fresh string) (string, error) { return tasks.Toggle(fresh, t.Line) }
 	return gui.ask(fmt.Sprintf("%s in %s #%d?\n\n  %s", verb, kindName(it.kind), it.number, text),
-		func() error { return gui.saveToggle(it, t) })
+		func() error { return gui.saveBody(it, toggle, "") }, nil)
 }
 
 func kindName(k model.Kind) string {
@@ -122,9 +124,11 @@ func kindName(k model.Kind) string {
 	return "issue"
 }
 
-// saveToggle re-reads the body from GitHub and only writes when it still
-// matches what lazyocto showed, so edits made elsewhere are not lost.
-func (gui *Gui) saveToggle(it item, t tasks.Task) error {
+// saveBody re-reads the body from GitHub and only writes change(body) when
+// it still matches what lazyocto showed, so edits made elsewhere are not
+// lost. keep is a file holding the user's text: removed after a save,
+// named in the error otherwise.
+func (gui *Gui) saveBody(it item, change func(fresh string) (string, error), keep string) error {
 	gui.status = yellow(fmt.Sprintf("saving #%d…", it.number))
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), writeTimeout)
@@ -137,7 +141,7 @@ func (gui *Gui) saveToggle(it item, t tasks.Task) error {
 			if fresh != it.body {
 				return errChanged
 			}
-			body, err := tasks.Toggle(fresh, t.Line)
+			body, err := change(fresh)
 			if err != nil {
 				return err
 			}
@@ -148,13 +152,20 @@ func (gui *Gui) saveToggle(it item, t tasks.Task) error {
 			return nil
 		}()
 		gui.g.Update(func(*gocui.Gui) error {
+			kept := ""
+			if err != nil && keep != "" {
+				kept = "; your text is in " + keep
+			}
 			switch {
 			case errors.Is(err, errChanged):
-				gui.status = red(fmt.Sprintf("#%d was edited elsewhere; reloaded, try again", it.number))
+				gui.status = red(fmt.Sprintf("#%d was edited elsewhere; reloaded, try again%s", it.number, kept))
 				gui.reload()
 			case err != nil:
-				gui.status = red("save: " + err.Error())
+				gui.status = red("save: " + err.Error() + kept)
 			default:
+				if keep != "" {
+					_ = os.Remove(keep)
+				}
 				gui.setBody(it)
 				gui.renderDetail()
 				gui.status = green(fmt.Sprintf("saved #%d", it.number))

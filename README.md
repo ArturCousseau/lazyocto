@@ -27,9 +27,10 @@ pager, `+` toggles full screen for the detail pane, `o` opens the selection in t
 and issues by state, `r` refreshes, `q` quits.
 
 In the detail pane of a pull request or issue, `]`/`[` select a checkbox of
-its description and `space` toggles it. lazyocto asks before writing, and
-refuses (then reloads) if the description was edited on GitHub in the
-meantime. Click focuses and selects; the wheel scrolls the panel under the
+its description and `space` toggles it; `e` opens the whole description in
+your editor. lazyocto asks before writing, and refuses (then reloads) if the
+description was edited on GitHub in the meantime. A refused edit stays in
+its temporary file, whose path is shown. Click focuses and selects; the wheel scrolls the panel under the
 pointer.
 
 ## Configuration
@@ -51,6 +52,20 @@ contains `{file}`. Commands run through `sh`. Non-interactive pagers get
 `COLUMNS` set to the width of the detail pane. `|` cycles through the pagers
 and a built-in viewer. Without a config file lazyocto uses Hunk when it is
 installed and the built-in viewer otherwise.
+
+### Editor
+
+Without an `editor` section, lazyocto uses the editor gh uses (`GH_EDITOR`,
+`gh config get editor`, `VISUAL`, `EDITOR`, then `nano`). Zed, VS Code,
+Cursor, Sublime Text and TextMate get their wait flag added and open in their
+own window while lazyocto stays on screen; other editors take over the
+terminal until you quit them. To choose:
+
+```yaml
+editor:
+  command: code --wait {file}   # {file} is a temporary .md file
+  suspend: false                # true for terminal editors (vim, micro, nano)
+```
 
 ## Requirements
 
