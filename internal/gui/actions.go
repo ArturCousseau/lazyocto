@@ -114,22 +114,24 @@ func (gui *Gui) presentDiff(number int) error {
 		}
 		shown = out
 	}
-	gui.diffFor, gui.diffShown = number, shown
+	gui.diffFor, gui.diffShown, gui.diffBy = number, shown, gui.pagerName()
 	gui.renderDetail()
 	return gui.focus(detailView)
 }
 
 // cyclePager switches to the next pager. A diff showing in the detail pane
-// is shown again right away, unless the next pager is interactive.
+// is shown again right away with it; an interactive pager opens and, when
+// it exits, the pane still holds the previous output.
 func (gui *Gui) cyclePager() error {
 	gui.pager = (gui.pager + 1) % (len(gui.opts.Pagers) + 1)
-	interactive := gui.pager < len(gui.opts.Pagers) && gui.opts.Pagers[gui.pager].Interactive
-	if gui.diffFor != 0 && !interactive {
+	if gui.diffFor != 0 {
 		if err := gui.presentDiff(gui.diffFor); err != nil {
 			return err
 		}
 	}
-	gui.status = dim("pager: " + gui.pagerName())
+	if gui.status == "" {
+		gui.status = dim("pager: " + gui.pagerName())
+	}
 	return nil
 }
 

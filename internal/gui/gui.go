@@ -60,11 +60,13 @@ type Gui struct {
 
 	// diffFor is the pull request whose diff the detail pane shows instead
 	// of its description; 0 when none. diffRaw is the last fetched diff,
-	// kept so | can show it with another pager; diffShown is the pager's
-	// output.
+	// kept so | can show it with another pager; diffShown is the output of
+	// the pager named diffBy, which may differ from the current one after
+	// an interactive pager ran.
 	diffFor   int
 	diffRaw   string
 	diffShown string
+	diffBy    string
 	pager     int // index into opts.Pagers; len(opts.Pagers) is built-in
 
 	// Indexes into prFilters and issueFilters.
