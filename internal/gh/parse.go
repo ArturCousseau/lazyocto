@@ -2,6 +2,7 @@ package gh
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -94,6 +95,20 @@ func ParseRepo(b []byte) (model.Repo, error) {
 		Stars:         r.StargazerCount,
 		URL:           r.URL,
 	}, nil
+}
+
+// ParseBody parses `gh pr view --json body` (or issue view).
+func ParseBody(b []byte) (string, error) {
+	var v struct {
+		Body *string `json:"body"`
+	}
+	if err := json.Unmarshal(b, &v); err != nil {
+		return "", fmt.Errorf("parse body: %w", err)
+	}
+	if v.Body == nil {
+		return "", errors.New("parse body: no body field")
+	}
+	return *v.Body, nil
 }
 
 // ParsePRs parses `gh pr list --json`.

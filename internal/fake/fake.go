@@ -4,7 +4,10 @@ package fake
 
 import (
 	"context"
+	"fmt"
+	"slices"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/ArturCousseau/lazyocto/internal/model"
@@ -135,7 +138,7 @@ func Load() model.Data {
 			{Number: 82, Title: "Support metric and imperial units", Author: "kai", Labels: []string{"enhancement", "i18n"}, Comments: 7, UpdatedAt: ago(1 * day),
 				Body: "Spacing is shown in cm only."},
 			{Number: 80, Title: "Reminders when a bed needs watering", Author: "mira", Labels: []string{"enhancement"}, Comments: 3, UpdatedAt: ago(2 * day),
-				Body: "Being worked on in #87."},
+				Body: "Being worked on in #87.\n\n- [x] Store last watering time\n- [ ] Scheduler\n- [ ] Notification settings\n- [ ] Docs"},
 			{Number: 78, Title: "Docs: how to back up the database", Author: "ana-p", Labels: []string{"documentation"}, Comments: 0, UpdatedAt: ago(3 * day),
 				Body: "Self-hosters ask this a lot."},
 			{Number: 75, Title: "Seed catalog search is case sensitive", Author: "lena", Labels: []string{"bug", "good first issue"}, Comments: 1, UpdatedAt: ago(5 * day),
@@ -193,4 +196,64 @@ index 3b18e51..a9c2f04 100644
 +	return time.Since(lastWatered) > r.Interval
  }
 `, nil
+}
+
+// Remote is an in-memory stand-in for GitHub: it serves the fake data set
+// and keeps body edits, so write actions can be tried without gh.
+type Remote struct {
+	mu   sync.Mutex
+	data model.Data
+}
+
+// NewRemote returns a Remote holding a fresh fake data set.
+func NewRemote() *Remote { return &Remote{data: Load()} }
+
+// Load returns a copy of the current data.
+func (r *Remote) Load(context.Context) (model.Data, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	d := r.data
+	d.PRs = slices.Clone(d.PRs)
+	d.Issues = slices.Clone(d.Issues)
+	return d, nil
+}
+
+// Body returns the current body of a pull request or issue.
+func (r *Remote) Body(_ context.Context, kind model.Kind, number int) (string, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if p := r.body(kind, number); p != nil {
+		return *p, nil
+	}
+	return "", fmt.Errorf("%s #%d not found", kind, number)
+}
+
+// SetBody replaces the body of a pull request or issue.
+func (r *Remote) SetBody(_ context.Context, kind model.Kind, number int, body string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	p := r.body(kind, number)
+	if p == nil {
+		return fmt.Errorf("%s #%d not found", kind, number)
+	}
+	*p = body
+	return nil
+}
+
+func (r *Remote) body(kind model.Kind, number int) *string {
+	switch kind {
+	case model.KindPR:
+		for i := range r.data.PRs {
+			if r.data.PRs[i].Number == number {
+				return &r.data.PRs[i].Body
+			}
+		}
+	case model.KindIssue:
+		for i := range r.data.Issues {
+			if r.data.Issues[i].Number == number {
+				return &r.data.Issues[i].Body
+			}
+		}
+	}
+	return nil
 }

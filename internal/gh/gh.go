@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -40,7 +41,12 @@ func (c Client) repoArgs(args ...string) []string {
 }
 
 func (c Client) run(ctx context.Context, args ...string) ([]byte, error) {
+	return c.runInput(ctx, nil, args...)
+}
+
+func (c Client) runInput(ctx context.Context, stdin io.Reader, args ...string) ([]byte, error) {
 	cmd := exec.CommandContext(ctx, "gh", args...)
+	cmd.Stdin = stdin
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {
@@ -111,4 +117,21 @@ func firstNonNil(errs []error) error {
 func (c Client) Diff(ctx context.Context, number int) (string, error) {
 	out, err := c.run(ctx, c.repoArgs("pr", "diff", strconv.Itoa(number), "--color", "never")...)
 	return string(out), err
+}
+
+// Body returns the current body of a pull request or issue, read fresh
+// from GitHub.
+func (c Client) Body(ctx context.Context, kind model.Kind, number int) (string, error) {
+	out, err := c.run(ctx, c.repoArgs(string(kind), "view", strconv.Itoa(number), "--json", "body")...)
+	if err != nil {
+		return "", err
+	}
+	return ParseBody(out)
+}
+
+// SetBody replaces the body of a pull request or issue.
+func (c Client) SetBody(ctx context.Context, kind model.Kind, number int, body string) error {
+	_, err := c.runInput(ctx, strings.NewReader(body),
+		c.repoArgs(string(kind), "edit", strconv.Itoa(number), "--body-file", "-")...)
+	return err
 }

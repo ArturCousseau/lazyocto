@@ -8,8 +8,13 @@ import (
 
 // focus moves the keyboard focus to a view and refreshes what depends on it.
 func (gui *Gui) focus(view string) error {
+	prev := gui.current()
 	if _, err := gui.g.SetCurrentView(view); err != nil {
 		return err
+	}
+	// The selected checkbox is only marked while the detail pane has focus.
+	if prev != view && (prev == detailView || view == detailView) {
+		defer gui.renderDetail()
 	}
 	gui.status = ""
 	if view != detailView {
@@ -162,10 +167,24 @@ func (gui *Gui) bindKeys() error {
 			bindings = append(bindings, binding{p.view, []any{gocui.KeyEnter}, func() error { return gui.focus(detailView) }})
 		}
 	}
+	bindings = append(bindings,
+		binding{detailView, []any{']'}, func() error { return gui.moveTask(1) }},
+		binding{detailView, []any{'['}, func() error { return gui.moveTask(-1) }},
+		binding{detailView, []any{gocui.KeySpace}, gui.toggleTask},
+		binding{confirmView, []any{'y', gocui.KeyEnter}, func() error { return gui.closeConfirm(true) }},
+		binding{confirmView, []any{'n', gocui.KeyEsc}, func() error { return gui.closeConfirm(false) }},
+	)
 	for _, b := range bindings {
 		for _, k := range b.keys {
-			h := b.handler
-			if err := gui.g.SetKeybinding(b.view, k, gocui.ModNone, func(*gocui.Gui, *gocui.View) error { return h() }); err != nil {
+			h, view := b.handler, b.view
+			handler := func(*gocui.Gui, *gocui.View) error {
+				// A popup takes every key; global bindings would act behind it.
+				if gui.confirm != nil && view != confirmView {
+					return nil
+				}
+				return h()
+			}
+			if err := gui.g.SetKeybinding(b.view, k, gocui.ModNone, handler); err != nil {
 				return err
 			}
 		}
@@ -235,8 +254,13 @@ func (gui *Gui) renderOptions() {
 	type opt struct{ key, desc string }
 	var opts []opt
 	switch gui.current() {
+	case confirmView:
+		opts = []opt{{"y/enter", "yes"}, {"n/esc", "no"}}
 	case detailView:
-		opts = []opt{{"j/k", "scroll"}, {"pgup/pgdn", "page"}, {"esc", "back"}, {"+", "full screen"}, {"|", "pager"}, {"o", "open"}, {"1-4", "panels"}, {"r", "refresh"}, {"q", "quit"}}
+		if len(gui.currentTasks()) > 0 {
+			opts = []opt{{"]/[", "next/prev checkbox"}, {"space", "toggle"}}
+		}
+		opts = append(opts, []opt{{"j/k", "scroll"}, {"pgup/pgdn", "page"}, {"esc", "back"}, {"+", "full screen"}, {"|", "pager"}, {"o", "open"}, {"1-4", "panels"}, {"r", "refresh"}, {"q", "quit"}}...)
 	case prsView:
 		opts = []opt{{"j/k", "select"}, {"enter", "diff"}, {"|", "pager"}, {"+", "full screen"}, {"o", "open"}, {"f", "filter"}, {"tab", "next panel"}, {"1-4", "panels"}, {"r", "refresh"}, {"q", "quit"}}
 	case issuesView:

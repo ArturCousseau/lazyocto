@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/ArturCousseau/lazyocto/internal/model"
+	"github.com/ArturCousseau/lazyocto/internal/tasks"
 )
 
 // ANSI helpers. gocui parses these escape sequences in view content.
@@ -274,8 +275,28 @@ func (gui *Gui) renderDetail() {
 	if err != nil {
 		return
 	}
+	key := gui.detailKeyNow()
+	if key != gui.detailKey {
+		gui.detailKey = key
+		gui.task = 0
+		v.SetOrigin(0, 0)
+	}
 	v.SetContent(gui.detailText())
-	v.SetOrigin(0, 0)
+}
+
+// detailKeyNow names what the detail pane shows right now.
+func (gui *Gui) detailKeyNow() string {
+	if gui.diffFor != 0 {
+		return fmt.Sprintf("diff#%d", gui.diffFor)
+	}
+	if it, ok := gui.currentItem(); ok {
+		return it.key()
+	}
+	key := gui.lastList.view
+	if pr, ok := gui.selectedPR(); ok && key == checksView {
+		key += fmt.Sprintf("#%d/%d", pr.Number, gui.list(checksView).selected)
+	}
+	return key
 }
 
 func (gui *Gui) detailText() string {
@@ -327,7 +348,8 @@ func (gui *Gui) detailText() string {
 		}
 		line("%s     %s", dim("url"), blue(pr.URL))
 		line("")
-		b.WriteString(markdown(pr.Body))
+		gui.bodyStart = strings.Count(b.String(), "\n")
+		b.WriteString(markdown(pr.Body, gui.markedLine()))
 
 	case issuesView:
 		is, ok := gui.selectedIssue()
@@ -343,7 +365,8 @@ func (gui *Gui) detailText() string {
 		}
 		line("%s       %s", dim("url"), blue(is.URL))
 		line("")
-		b.WriteString(markdown(is.Body))
+		gui.bodyStart = strings.Count(b.String(), "\n")
+		b.WriteString(markdown(is.Body, gui.markedLine()))
 
 	case checksView:
 		pr, ok := gui.selectedPR()
@@ -386,13 +409,32 @@ func countIssues(issues []model.Issue, s model.State) int {
 }
 
 // markdown gives a light touch of color to Markdown text. A real renderer
-// can replace it later.
-func markdown(s string) string {
+// can replace it later. Checkboxes come from the tasks package so what
+// shows as a checkbox is exactly what can be toggled; mark is the body line
+// of the selected one, or -1.
+func markdown(s string, mark int) string {
 	var b strings.Builder
 	inCode := false
 	s = strings.ReplaceAll(s, "\r", "") // GitHub bodies often use CRLF
-	for _, l := range strings.Split(s, "\n") {
+	boxes := map[int]tasks.Task{}
+	for _, t := range tasks.Parse(s) {
+		boxes[t.Line] = t
+	}
+	for i, l := range strings.Split(s, "\n") {
 		trimmed := strings.TrimSpace(l)
+		if t, ok := boxes[i]; ok {
+			indent := l[:len(l)-len(strings.TrimLeft(l, " \t"))]
+			box, text := dim("○"), t.Text
+			if t.Done {
+				box = green("✓")
+			}
+			prefix := "  "
+			if i == mark {
+				prefix, text = yellow("▸ "), bold(text)
+			}
+			b.WriteString(indent + prefix + box + " " + text + "\n")
+			continue
+		}
 		switch {
 		case strings.HasPrefix(trimmed, "```"):
 			inCode = !inCode
@@ -401,10 +443,6 @@ func markdown(s string) string {
 			b.WriteString(yellow("  " + l))
 		case strings.HasPrefix(trimmed, "#"):
 			b.WriteString(bold(cyan(strings.TrimLeft(trimmed, "# "))))
-		case strings.HasPrefix(trimmed, "- [x]"):
-			b.WriteString(green("  ✓") + trimmed[5:])
-		case strings.HasPrefix(trimmed, "- [ ]"):
-			b.WriteString(dim("  ○") + trimmed[5:])
 		case strings.HasPrefix(trimmed, "- "):
 			b.WriteString("  • " + trimmed[2:])
 		default:

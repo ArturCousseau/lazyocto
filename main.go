@@ -3,7 +3,6 @@
 package main
 
 import (
-	"context"
 	"flag"
 	"fmt"
 	"os"
@@ -12,7 +11,6 @@ import (
 	"github.com/ArturCousseau/lazyocto/internal/fake"
 	"github.com/ArturCousseau/lazyocto/internal/gh"
 	"github.com/ArturCousseau/lazyocto/internal/gui"
-	"github.com/ArturCousseau/lazyocto/internal/model"
 )
 
 func main() {
@@ -27,10 +25,17 @@ func main() {
 	}
 
 	client := gh.Client{Repo: *repo}
-	opts := gui.Options{Load: client.Load, Diff: client.Diff, Pagers: cfg.Diff.Pagers}
+	opts := gui.Options{
+		Load:    client.Load,
+		Diff:    client.Diff,
+		Body:    client.Body,
+		SetBody: client.SetBody,
+		Pagers:  cfg.Diff.Pagers,
+	}
 	if *useFake {
-		opts.Load = func(context.Context) (model.Data, error) { return fake.Load(), nil }
-		opts.Diff = fake.Diff
+		remote := fake.NewRemote()
+		opts.Load, opts.Diff = remote.Load, fake.Diff
+		opts.Body, opts.SetBody = remote.Body, remote.SetBody
 		opts.Label = "fake data"
 	}
 
