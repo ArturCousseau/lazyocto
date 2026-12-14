@@ -174,3 +174,17 @@ func TestParseBody(t *testing.T) {
 		t.Error("missing body field: want error")
 	}
 }
+
+func TestDirtyFiles(t *testing.T) {
+	status := " M internal/gui/gui.go\nM  README.md\n?? notes.txt\nR  old.go -> new.go\n D gone.go"
+	want := []string{"internal/gui/gui.go", "README.md", "old.go -> new.go", "gone.go"}
+	if got := dirtyFiles(status); !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	if got := dirtyFiles(""); got != nil {
+		t.Errorf("clean tree: got %q", got)
+	}
+	if got := dirtyFiles("?? only-untracked.txt"); got != nil {
+		t.Errorf("untracked only: got %q", got)
+	}
+}

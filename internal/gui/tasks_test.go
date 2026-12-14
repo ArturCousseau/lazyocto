@@ -38,6 +38,8 @@ func withHarness(t *testing.T, tests map[string]func(*harness)) {
 		SetBody: func(ctx context.Context, k model.Kind, n int, b string) error {
 			return h.remote.SetBody(ctx, k, n, b)
 		},
+		Local:    func(ctx context.Context) (model.Local, error) { return h.remote.Local(ctx) },
+		Checkout: func(ctx context.Context, n int) error { return h.remote.Checkout(ctx, n) },
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -131,6 +133,10 @@ func TestCheckboxes(t *testing.T) {
 		"edit unchanged":                editUnchanged,
 		"edit cancel":                   editCancel,
 		"edit conflict keeps text":      editConflictKeepsText,
+		"checkout switches branch":      checkoutSwitchesBranch,
+		"checkout refuses dirty tree":   checkoutRefusesDirty,
+		"checkout refuses other repo":   checkoutRefusesOtherRepo,
+		"checkout already there":        checkoutAlreadyThere,
 	})
 }
 

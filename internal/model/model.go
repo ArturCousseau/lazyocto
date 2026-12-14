@@ -40,6 +40,14 @@ type Repo struct {
 	URL           string
 }
 
+// Local is the git clone lazyocto was started in.
+type Local struct {
+	Dir    string   // top level of the working tree
+	Repo   string   // "owner/name" of the GitHub repository it belongs to
+	Branch string   // current branch, or "HEAD" when detached
+	Dirty  []string // tracked files with uncommitted changes
+}
+
 // FullName returns "owner/name".
 func (r Repo) FullName() string { return r.Owner + "/" + r.Name }
 

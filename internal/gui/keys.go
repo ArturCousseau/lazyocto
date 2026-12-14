@@ -173,6 +173,8 @@ func (gui *Gui) bindKeys() error {
 		binding{detailView, []any{gocui.KeySpace}, gui.toggleTask},
 		binding{detailView, []any{'e'}, gui.editBody},
 		binding{prsView, []any{'e'}, gui.editBody},
+		binding{prsView, []any{'c'}, gui.checkout},
+		binding{detailView, []any{'c'}, gui.checkout},
 		binding{issuesView, []any{'e'}, gui.editBody},
 		binding{confirmView, []any{'y', gocui.KeyEnter}, func() error { return gui.closeConfirm(true) }},
 		binding{confirmView, []any{'n', gocui.KeyEsc}, func() error { return gui.closeConfirm(false) }},
@@ -268,7 +270,7 @@ func (gui *Gui) renderOptions() {
 		}
 		opts = append(opts, []opt{{"j/k", "scroll"}, {"pgup/pgdn", "page"}, {"esc", "back"}, {"+", "full screen"}, {"|", "pager"}, {"o", "open"}, {"1-4", "panels"}, {"r", "refresh"}, {"q", "quit"}}...)
 	case prsView:
-		opts = []opt{{"j/k", "select"}, {"enter", "diff"}, {"e", "edit"}, {"|", "pager"}, {"+", "full screen"}, {"o", "open"}, {"f", "filter"}, {"tab", "next panel"}, {"1-4", "panels"}, {"r", "refresh"}, {"q", "quit"}}
+		opts = []opt{{"j/k", "select"}, {"enter", "diff"}, {"c", "checkout"}, {"e", "edit"}, {"|", "pager"}, {"+", "full screen"}, {"o", "open"}, {"f", "filter"}, {"tab", "next panel"}, {"1-4", "panels"}, {"r", "refresh"}, {"q", "quit"}}
 	case issuesView:
 		opts = []opt{{"j/k", "select"}, {"enter", "detail"}, {"e", "edit"}, {"o", "open"}, {"f", "filter"}, {"tab", "next panel"}, {"1-4", "panels"}, {"r", "refresh"}, {"q", "quit"}}
 	default:

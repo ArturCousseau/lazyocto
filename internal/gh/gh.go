@@ -135,3 +135,63 @@ func (c Client) SetBody(ctx context.Context, kind model.Kind, number int, body s
 		c.repoArgs(string(kind), "edit", strconv.Itoa(number), "--body-file", "-")...)
 	return err
 }
+
+// Local describes the git clone in the current directory. It ignores
+// Client.Repo: the point is to find out which repository is on disk.
+func (c Client) Local(ctx context.Context) (model.Local, error) {
+	var loc model.Local
+	top, err := git(ctx, "", "rev-parse", "--show-toplevel")
+	if err != nil {
+		return loc, errors.New("not inside a git repository")
+	}
+	loc.Dir = top
+	if loc.Branch, err = git(ctx, top, "rev-parse", "--abbrev-ref", "HEAD"); err != nil {
+		return loc, err
+	}
+	status, err := git(ctx, top, "status", "--porcelain")
+	if err != nil {
+		return loc, err
+	}
+	loc.Dirty = dirtyFiles(status)
+
+	out, err := Client{}.run(ctx, "repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner")
+	if err != nil {
+		return loc, err
+	}
+	loc.Repo = strings.TrimSpace(string(out))
+	return loc, nil
+}
+
+// dirtyFiles lists the tracked files in `git status --porcelain` output.
+// Untracked files ("??") do not block a checkout, so they are left out.
+func dirtyFiles(status string) []string {
+	var out []string
+	for _, line := range strings.Split(status, "\n") {
+		if len(line) < 4 || strings.HasPrefix(line, "??") {
+			continue
+		}
+		out = append(out, line[3:])
+	}
+	return out
+}
+
+// Checkout runs gh pr checkout in the current directory.
+func (c Client) Checkout(ctx context.Context, number int) error {
+	_, err := c.run(ctx, c.repoArgs("pr", "checkout", strconv.Itoa(number))...)
+	return err
+}
+
+func git(ctx context.Context, dir string, args ...string) (string, error) {
+	cmd := exec.CommandContext(ctx, "git", args...)
+	cmd.Dir = dir
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	if err := cmd.Run(); err != nil {
+		msg := strings.TrimSpace(stderr.String())
+		if msg == "" {
+			msg = err.Error()
+		}
+		return "", fmt.Errorf("git %s: %s", args[0], msg)
+	}
+	return strings.TrimRight(stdout.String(), "\n"), nil
+}

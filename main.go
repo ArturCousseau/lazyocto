@@ -38,17 +38,20 @@ func main() {
 
 	client := gh.Client{Repo: *repo}
 	opts := gui.Options{
-		Load:    client.Load,
-		Diff:    client.Diff,
-		Body:    client.Body,
-		SetBody: client.SetBody,
-		Editor:  editor,
-		Pagers:  cfg.Diff.Pagers,
+		Load:     client.Load,
+		Diff:     client.Diff,
+		Body:     client.Body,
+		SetBody:  client.SetBody,
+		Local:    client.Local,
+		Checkout: client.Checkout,
+		Editor:   editor,
+		Pagers:   cfg.Diff.Pagers,
 	}
 	if *useFake {
 		remote := fake.NewRemote()
 		opts.Load, opts.Diff = remote.Load, fake.Diff
 		opts.Body, opts.SetBody = remote.Body, remote.SetBody
+		opts.Local, opts.Checkout = remote.Local, remote.Checkout
 		opts.Label = "fake data"
 	}
 

@@ -42,6 +42,10 @@ type Options struct {
 	// replaces it. Nil disables editing.
 	Body    func(ctx context.Context, kind model.Kind, number int) (string, error)
 	SetBody func(ctx context.Context, kind model.Kind, number int, body string) error
+	// Local reads the git clone lazyocto runs in and Checkout checks a pull
+	// request out there. Nil disables checkout.
+	Local    func(ctx context.Context) (model.Local, error)
+	Checkout func(ctx context.Context, number int) error
 	// Editor edits descriptions; an empty Command disables editing.
 	Editor config.Editor
 	// Pagers show diffs; the built-in viewer comes after them.
@@ -85,7 +89,8 @@ type Gui struct {
 	detailKey string
 
 	confirm *confirmation
-	editing bool // a windowed editor is open
+	local   *model.Local // nil when unknown or not in a git clone
+	editing bool         // a windowed editor is open
 
 	// maximized gives the whole screen to the detail pane, borders and
 	// bottom bar included, like lazygit's full screen mode.
@@ -270,12 +275,25 @@ func (gui *Gui) reload() {
 	gui.loading = true
 	gui.renderAll()
 	go func() {
+		var loc model.Local
+		locErr := errors.New("no local clone")
+		done := make(chan struct{})
+		if gui.opts.Local != nil {
+			go func() { loc, locErr = gui.opts.Local(context.Background()); close(done) }()
+		} else {
+			close(done)
+		}
 		data, err := gui.opts.Load(context.Background())
+		<-done
 		gui.g.Update(func(*gocui.Gui) error {
 			gui.loading = false
 			gui.loadErr = err
 			if err == nil {
 				gui.data = data
+			}
+			gui.local = nil
+			if locErr == nil {
+				gui.local = &loc
 			}
 			gui.renderAll()
 			return nil

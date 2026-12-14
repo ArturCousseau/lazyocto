@@ -203,10 +203,48 @@ index 3b18e51..a9c2f04 100644
 type Remote struct {
 	mu   sync.Mutex
 	data model.Data
+
+	// local plays the clone lazyocto runs in; Checkout moves it to
+	// the pull request's branch.
+	local model.Local
 }
 
 // NewRemote returns a Remote holding a fresh fake data set.
-func NewRemote() *Remote { return &Remote{data: Load()} }
+func NewRemote() *Remote {
+	return &Remote{
+		data:  Load(),
+		local: model.Local{Dir: "/home/demo/orchard", Repo: "acme/orchard", Branch: "main"},
+	}
+}
+
+// Local returns the fake clone.
+func (r *Remote) Local(context.Context) (model.Local, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	loc := r.local
+	loc.Dirty = slices.Clone(loc.Dirty)
+	return loc, nil
+}
+
+// Checkout switches the fake clone to the head branch of a pull request.
+func (r *Remote) Checkout(_ context.Context, number int) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, pr := range r.data.PRs {
+		if pr.Number == number {
+			r.local.Branch = pr.HeadRef
+			return nil
+		}
+	}
+	return fmt.Errorf("pull request #%d not found", number)
+}
+
+// SetLocal replaces the fake clone, for tests.
+func (r *Remote) SetLocal(loc model.Local) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.local = loc
+}
 
 // Load returns a copy of the current data.
 func (r *Remote) Load(context.Context) (model.Data, error) {

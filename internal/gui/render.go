@@ -158,7 +158,11 @@ func (gui *Gui) repoRows() []string {
 	if gui.data.Repo.Name == "" {
 		return nil
 	}
-	return []string{bold(gui.data.Repo.FullName()) + dim(" → "+gui.data.Repo.DefaultBranch)}
+	row := bold(gui.data.Repo.FullName()) + dim(" → "+gui.data.Repo.DefaultBranch)
+	if b := gui.localBranch(); b != "" {
+		row += dim(" · on ") + green(b)
+	}
+	return []string{row}
 }
 
 func (gui *Gui) prRows() []string {
@@ -330,6 +334,9 @@ func (gui *Gui) detailText() string {
 		line("%s   %d open, %d loaded", dim("pull reqs"), countPRs(gui.data.PRs, model.StateOpen), len(gui.data.PRs))
 		line("%s      %d open, %d loaded", dim("issues"), countIssues(gui.data.Issues, model.StateOpen), len(gui.data.Issues))
 		line("%s         %s", dim("url"), blue(r.URL))
+		if b := gui.localBranch(); b != "" {
+			line("%s       %s on %s", dim("local"), gui.local.Dir, green(b))
+		}
 
 	case prsView:
 		pr, ok := gui.selectedPR()
@@ -339,7 +346,11 @@ func (gui *Gui) detailText() string {
 		line("%s %s", cyan(fmt.Sprintf("#%d", pr.Number)), bold(pr.Title))
 		line("")
 		line("%s   %s by %s, updated %s ago", dim("state"), prState(pr), blue(pr.Author), ago(pr.UpdatedAt))
-		line("%s  %s ← %s", dim("branch"), pr.BaseRef, pr.HeadRef)
+		branch := pr.HeadRef
+		if pr.HeadRef == gui.localBranch() {
+			branch += green(" (checked out)")
+		}
+		line("%s  %s ← %s", dim("branch"), pr.BaseRef, branch)
 		line("%s  %s", dim("review"), review(pr.ReviewDecision))
 		line("%s  %s", dim("checks"), checkWord(pr.ChecksState()))
 		line("%s  %s %s in %d files", dim("change"), green(fmt.Sprintf("+%d", pr.Additions)), red(fmt.Sprintf("-%d", pr.Deletions)), pr.ChangedFiles)
