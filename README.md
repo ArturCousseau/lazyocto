@@ -13,6 +13,19 @@ left, a detail pane on the right, keyboard and mouse.
 - Reuse the authentication of the [GitHub CLI](https://cli.github.com) (`gh`).
 - Work the same on macOS and Linux.
 
+## Install
+
+```sh
+go install github.com/ArturCousseau/lazyocto@latest
+```
+
+The binary lands in `$(go env GOBIN)`, or `$(go env GOPATH)/bin` (usually
+`~/go/bin`) when `GOBIN` is unset; make sure that directory is in your
+`PATH`. To install somewhere else, set `GOBIN`, for example
+`GOBIN=~/.local/bin go install github.com/ArturCousseau/lazyocto@latest`.
+
+From a clone: `go install .`
+
 ## Usage
 
 ```sh
